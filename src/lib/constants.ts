@@ -22,3 +22,12 @@ export const BUSINESS_TYPES = {
 } as const;
 
 export const SLOT_INTERVALS = [15, 30, 45, 60] as const;
+
+/** How many months ahead clients can book. */
+export const MAX_BOOKING_MONTHS_AHEAD = 2;
+
+/** Buffer in minutes added to the current time when filtering same-day slots. */
+export const SAME_DAY_BOOKING_MARGIN_MINUTES = 30;
+
+/** Maximum number of upcoming appointments shown on the dashboard. */
+export const UPCOMING_APPOINTMENTS_LIMIT = 5;
