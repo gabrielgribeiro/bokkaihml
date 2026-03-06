@@ -14,7 +14,7 @@ Agendamento online para micro empreendedores. Seus clientes agendam sozinhos, 24
 
 ### Prerequisites
 
-- Node.js 18+
+- Node.js 18.17+
 - npm or yarn
 - Supabase account
 
@@ -79,6 +79,32 @@ src/
 - 🔐 Authentication with Supabase
 - 📱 Responsive design
 - 🎨 Custom branding
+
+## Roadmap
+
+### v1 — MVP
+- [x] Project setup (Next.js 14, TypeScript, Tailwind, shadcn/ui)
+- [x] Database schema (Supabase / PostgreSQL)
+- [x] Landing page
+- [ ] Authentication (sign up, login, logout)
+- [ ] Professional onboarding flow
+- [ ] Services CRUD
+- [ ] Availability management
+- [ ] Public booking page (`/[slug]`)
+- [ ] Appointment creation
+
+### v2 — Core Features
+- [ ] Email notifications (booking confirmation, reminders)
+- [ ] Appointment cancellation with policy enforcement
+- [ ] Client history
+- [ ] Dashboard analytics (appointments today/week, revenue)
+- [ ] Blocked dates management
+
+### v3 — Growth
+- [ ] Payment integration (Stripe / Pix)
+- [ ] Premium plans
+- [ ] Multi-language support
+- [ ] PWA / mobile app
 
 ## License
 
