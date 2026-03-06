@@ -1,9 +1,8 @@
 import { createClient } from "@/lib/supabase/server";
 import { NextRequest, NextResponse } from "next/server";
 import { calculateSlots } from "@/lib/slots";
-import { UPCOMING_APPOINTMENTS_LIMIT } from "@/lib/constants";
 
-export async function GET() {
+export async function GET(request: NextRequest) {
   try {
     const supabase = await createClient();
     const {
@@ -14,25 +13,83 @@ export async function GET() {
       return NextResponse.json({ error: "Não autorizado." }, { status: 401 });
     }
 
-    const today = new Date().toISOString().slice(0, 10);
+    const { searchParams } = new URL(request.url);
+    const status = searchParams.get("status") ?? "upcoming";
+    const date_from = searchParams.get("date_from");
+    const date_to = searchParams.get("date_to");
+    const service_id = searchParams.get("service_id");
+    const search = searchParams.get("search");
+    const limit = Math.min(parseInt(searchParams.get("limit") ?? "20"), 100);
+    const offset = Math.max(parseInt(searchParams.get("offset") ?? "0"), 0);
 
-    const { data, error } = await supabase
+    const today = new Date().toLocaleDateString("en-CA", {
+      timeZone: "America/Sao_Paulo",
+    });
+
+    // If searching by client name, resolve matching client IDs first
+    let clientIds: string[] | null = null;
+    if (search && search.trim()) {
+      const { data: matchingClients } = await supabase
+        .from("clients")
+        .select("id")
+        .ilike("name", `%${search.trim()}%`);
+      if (!matchingClients || matchingClients.length === 0) {
+        return NextResponse.json({ appointments: [], total: 0 });
+      }
+      clientIds = matchingClients.map((c: { id: string }) => c.id);
+    }
+
+    let query = supabase
       .from("appointments")
       .select(
-        "id, date, start_time, end_time, status, notes, services(name), clients(name, email, phone)"
+        "id, date, start_time, end_time, status, notes, cancelled_at, cancellation_reason, created_at, service_id, client_id, services(id, name, price_cents, duration_minutes), clients(id, name, email, phone)",
+        { count: "exact" }
       )
-      .eq("professional_id", user.id)
-      .gte("date", today)
-      .neq("status", "cancelled")
-      .order("date", { ascending: true })
-      .order("start_time", { ascending: true })
-      .limit(UPCOMING_APPOINTMENTS_LIMIT);
+      .eq("professional_id", user.id);
+
+    // Status filter
+    if (status === "upcoming") {
+      query = query.eq("status", "confirmed").gte("date", today);
+    } else if (status === "confirmed") {
+      query = query.eq("status", "confirmed");
+    } else if (status === "completed") {
+      query = query.eq("status", "completed");
+    } else if (status === "cancelled") {
+      query = query.eq("status", "cancelled");
+    }
+    // status === "all" → no status filter
+
+    // Date range
+    if (date_from) query = query.gte("date", date_from);
+    if (date_to) query = query.lte("date", date_to);
+
+    // Service filter
+    if (service_id) query = query.eq("service_id", service_id);
+
+    // Client search
+    if (clientIds) query = query.in("client_id", clientIds);
+
+    // Order: upcoming ascending, everything else descending
+    if (status === "upcoming") {
+      query = query
+        .order("date", { ascending: true })
+        .order("start_time", { ascending: true });
+    } else {
+      query = query
+        .order("date", { ascending: false })
+        .order("start_time", { ascending: false });
+    }
+
+    // Pagination
+    query = query.range(offset, offset + limit - 1);
+
+    const { data, error, count } = await query;
 
     if (error) {
       return NextResponse.json({ error: error.message }, { status: 500 });
     }
 
-    return NextResponse.json({ appointments: data ?? [] });
+    return NextResponse.json({ appointments: data ?? [], total: count ?? 0 });
   } catch {
     return NextResponse.json(
       { error: "Erro interno do servidor." },

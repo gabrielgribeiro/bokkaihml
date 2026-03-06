@@ -20,7 +20,15 @@ async function getDashboardData() {
 
   if (!user) return null;
 
-  const today = new Date().toISOString().slice(0, 10);
+  const today = new Date().toLocaleDateString("en-CA", {
+    timeZone: "America/Sao_Paulo",
+  });
+
+  // Month bounds in São Paulo timezone
+  const [y, m] = today.split("-").map(Number);
+  const monthStartStr = `${y}-${String(m).padStart(2, "0")}-01`;
+  const monthEnd = new Date(y, m, 0);
+  const monthEndStr = monthEnd.toLocaleDateString("en-CA");
 
   const [
     { data: professional },
@@ -28,6 +36,8 @@ async function getDashboardData() {
     { data: availability },
     { data: blockedDates },
     { data: upcomingAppointments },
+    { count: todayCount },
+    { data: monthAppointments },
   ] = await Promise.all([
     supabase
       .from("professionals")
@@ -58,6 +68,19 @@ async function getDashboardData() {
       .order("date", { ascending: true })
       .order("start_time", { ascending: true })
       .limit(UPCOMING_APPOINTMENTS_LIMIT),
+    supabase
+      .from("appointments")
+      .select("id", { count: "exact", head: true })
+      .eq("professional_id", user.id)
+      .eq("date", today)
+      .neq("status", "cancelled"),
+    supabase
+      .from("appointments")
+      .select("services(price_cents)")
+      .eq("professional_id", user.id)
+      .gte("date", monthStartStr)
+      .lte("date", monthEndStr)
+      .in("status", ["confirmed", "completed"]),
   ]);
 
   const totalServices = services?.length ?? 0;
@@ -65,6 +88,11 @@ async function getDashboardData() {
   const availabilityConfigured = (availability?.length ?? 0) > 0;
   const upcomingBlockedDates = blockedDates?.length ?? 0;
   const slug = professional?.slug ?? "";
+  const appointmentsToday = todayCount ?? 0;
+  const revenueMonth = (monthAppointments ?? []).reduce((sum, appt) => {
+    const svc = Array.isArray(appt.services) ? appt.services[0] : appt.services;
+    return sum + ((svc as { price_cents: number } | null)?.price_cents ?? 0);
+  }, 0);
 
   return {
     totalServices,
@@ -73,6 +101,8 @@ async function getDashboardData() {
     upcomingBlockedDates,
     slug,
     upcomingAppointments: upcomingAppointments ?? [],
+    appointmentsToday,
+    revenueMonth,
   };
 }
 
@@ -120,42 +150,41 @@ export default async function DashboardPage() {
           </Link>
         </div>
 
-        {/* Availability card */}
+        {/* Today's appointments card */}
         <div className="rounded-xl border bg-white p-6 shadow-sm">
           <div className="flex items-center gap-3">
             <span className="text-2xl">📅</span>
             <h3 className="text-sm font-medium text-gray-500">
-              Disponibilidade
-            </h3>
-          </div>
-          <p className="mt-3 text-lg font-semibold text-primary">
-            {data?.availabilityConfigured ? "Configurada" : "Não configurada"}
-          </p>
-          <Link
-            href="/dashboard/availability"
-            className="mt-3 block text-xs font-medium text-secondary hover:underline"
-          >
-            Configurar Horários →
-          </Link>
-        </div>
-
-        {/* Blocked dates card */}
-        <div className="rounded-xl border bg-white p-6 shadow-sm">
-          <div className="flex items-center gap-3">
-            <span className="text-2xl">🚫</span>
-            <h3 className="text-sm font-medium text-gray-500">
-              Datas bloqueadas
+              Agendamentos hoje
             </h3>
           </div>
           <p className="mt-3 text-3xl font-bold text-primary">
-            {data?.upcomingBlockedDates ?? 0}
-            <span className="text-sm font-normal text-gray-400"> próximas</span>
+            {data?.appointmentsToday ?? 0}
           </p>
           <Link
-            href="/dashboard/availability"
+            href="/dashboard/appointments"
             className="mt-3 block text-xs font-medium text-secondary hover:underline"
           >
-            Gerenciar Bloqueios →
+            Ver agendamentos →
+          </Link>
+        </div>
+
+        {/* Monthly revenue card */}
+        <div className="rounded-xl border bg-white p-6 shadow-sm">
+          <div className="flex items-center gap-3">
+            <span className="text-2xl">💰</span>
+            <h3 className="text-sm font-medium text-gray-500">
+              Faturamento do mês
+            </h3>
+          </div>
+          <p className="mt-3 text-2xl font-bold text-primary">
+            {data != null ? formatCurrency(data.revenueMonth) : "—"}
+          </p>
+          <Link
+            href="/dashboard/appointments"
+            className="mt-3 block text-xs font-medium text-secondary hover:underline"
+          >
+            Ver detalhes →
           </Link>
         </div>
 
@@ -182,20 +211,20 @@ export default async function DashboardPage() {
 
       {/* Upcoming Appointments */}
       <div className="mt-8 rounded-xl border bg-white shadow-sm">
-        <div className="flex items-center justify-between border-b px-6 py-4">
+        <Link
+          href="/dashboard/appointments"
+          className="flex items-center justify-between border-b px-6 py-4 hover:bg-gray-50 transition-colors"
+        >
           <div className="flex items-center gap-2">
             <span className="text-xl">📋</span>
             <h2 className="font-semibold text-foreground">
               Próximos Agendamentos
             </h2>
           </div>
-          <Link
-            href="/dashboard/appointments"
-            className="text-xs font-medium text-secondary hover:underline"
-          >
+          <span className="text-xs font-medium text-secondary">
             Ver todos →
-          </Link>
-        </div>
+          </span>
+        </Link>
 
         {!data?.upcomingAppointments || data.upcomingAppointments.length === 0 ? (
           <div className="px-6 py-8 text-center text-sm text-gray-400">
