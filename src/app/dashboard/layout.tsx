@@ -1,4 +1,5 @@
 import Link from "next/link";
+import LogoutButton from "./LogoutButton";
 
 export default function DashboardLayout({
   children,
@@ -39,9 +40,7 @@ export default function DashboardLayout({
           </Link>
         </nav>
         <div className="p-4 border-t border-blue-800">
-          <button className="w-full rounded-md px-3 py-2 text-sm font-medium text-blue-200 hover:bg-blue-800 hover:text-white transition-colors text-left">
-            Sair
-          </button>
+          <LogoutButton />
         </div>
       </aside>
       <main className="flex-1 overflow-auto">{children}</main>
