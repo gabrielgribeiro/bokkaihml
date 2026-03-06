@@ -266,32 +266,24 @@ function BlockDateModal({
               className="mt-1 block w-full rounded-md border border-gray-300 px-3 py-2 text-sm focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary"
             />
           </div>
+          <div className="flex justify-end gap-3 border-t pt-4">
+            <button
+              type="button"
+              onClick={onClose}
+              disabled={saving}
+              className="rounded-md border border-gray-300 px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 disabled:opacity-50"
+            >
+              Cancelar
+            </button>
+            <button
+              type="submit"
+              disabled={saving}
+              className="rounded-md bg-primary px-4 py-2 text-sm font-medium text-white hover:bg-blue-900 disabled:opacity-50"
+            >
+              {saving ? "Salvando…" : "Bloquear"}
+            </button>
+          </div>
         </form>
-        <div className="flex justify-end gap-3 border-t px-6 py-4">
-          <button
-            type="button"
-            onClick={onClose}
-            disabled={saving}
-            className="rounded-md border border-gray-300 px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 disabled:opacity-50"
-          >
-            Cancelar
-          </button>
-          <button
-            type="submit"
-            form=""
-            disabled={saving}
-            onClick={(e) => {
-              e.preventDefault();
-              const formEl = (e.currentTarget as HTMLElement)
-                .closest(".fixed")
-                ?.querySelector("form");
-              formEl?.requestSubmit();
-            }}
-            className="rounded-md bg-primary px-4 py-2 text-sm font-medium text-white hover:bg-blue-900 disabled:opacity-50"
-          >
-            {saving ? "Salvando…" : "Bloquear"}
-          </button>
-        </div>
       </div>
     </div>
   );

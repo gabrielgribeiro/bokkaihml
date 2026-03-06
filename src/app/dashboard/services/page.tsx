@@ -174,32 +174,24 @@ function ServiceModal({
               onChange={() => setForm({ ...form, active: !form.active })}
             />
           </div>
+          <div className="flex justify-end gap-3 border-t pt-4">
+            <button
+              type="button"
+              onClick={onClose}
+              disabled={saving}
+              className="rounded-md border border-gray-300 px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 disabled:opacity-50"
+            >
+              Cancelar
+            </button>
+            <button
+              type="submit"
+              disabled={saving}
+              className="rounded-md bg-primary px-4 py-2 text-sm font-medium text-white hover:bg-blue-900 disabled:opacity-50"
+            >
+              {saving ? "Salvando…" : "Salvar"}
+            </button>
+          </div>
         </form>
-        <div className="flex justify-end gap-3 border-t px-6 py-4">
-          <button
-            type="button"
-            onClick={onClose}
-            disabled={saving}
-            className="rounded-md border border-gray-300 px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 disabled:opacity-50"
-          >
-            Cancelar
-          </button>
-          <button
-            type="submit"
-            form=""
-            disabled={saving}
-            onClick={(e) => {
-              e.preventDefault();
-              const form_el = (e.currentTarget as HTMLElement)
-                .closest(".fixed")
-                ?.querySelector("form");
-              form_el?.requestSubmit();
-            }}
-            className="rounded-md bg-primary px-4 py-2 text-sm font-medium text-white hover:bg-blue-900 disabled:opacity-50"
-          >
-            {saving ? "Salvando…" : "Salvar"}
-          </button>
-        </div>
       </div>
     </div>
   );
@@ -347,6 +339,21 @@ export default function ServicesPage() {
     }
   }
 
+  function handleNewService() {
+    setEditingService(null);
+    setModalOpen(true);
+  }
+
+  function handleEditService(service: Service) {
+    setEditingService(service);
+    setModalOpen(true);
+  }
+
+  function handleCloseModal() {
+    setModalOpen(false);
+    setEditingService(null);
+  }
+
   return (
     <div className="p-8">
       <div className="flex items-center justify-between">
@@ -357,7 +364,7 @@ export default function ServicesPage() {
           </p>
         </div>
         <button
-          onClick={() => { setEditingService(null); setModalOpen(true); }}
+          onClick={handleNewService}
           className="rounded-md bg-primary px-4 py-2 text-sm font-medium text-white hover:bg-blue-900"
         >
           + Novo Serviço
@@ -402,7 +409,7 @@ export default function ServicesPage() {
                   </td>
                   <td className="px-6 py-4 text-right">
                     <button
-                      onClick={() => { setEditingService(service); setModalOpen(true); }}
+                      onClick={() => handleEditService(service)}
                       className="mr-2 rounded px-3 py-1 text-xs font-medium text-primary hover:bg-blue-50"
                     >
                       Editar
@@ -424,7 +431,7 @@ export default function ServicesPage() {
       {modalOpen && (
         <ServiceModal
           service={editingService}
-          onClose={() => { setModalOpen(false); setEditingService(null); }}
+          onClose={handleCloseModal}
           onSave={handleSave}
         />
       )}
