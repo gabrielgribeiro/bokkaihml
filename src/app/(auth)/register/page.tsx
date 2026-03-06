@@ -1,3 +1,5 @@
+import Link from "next/link";
+
 export default function RegisterPage() {
   return (
     <div className="flex min-h-screen items-center justify-center bg-background">
@@ -66,9 +68,9 @@ export default function RegisterPage() {
         </form>
         <p className="text-center text-sm text-gray-600">
           Já tem uma conta?{" "}
-          <a href="/login" className="font-medium text-secondary hover:underline">
+          <Link href="/login" className="font-medium text-secondary hover:underline">
             Entrar
-          </a>
+          </Link>
         </p>
       </div>
     </div>

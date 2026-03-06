@@ -4,7 +4,7 @@ Agendamento online para micro empreendedores. Seus clientes agendam sozinhos, 24
 
 ## Tech Stack
 
-- **Framework**: Next.js 14 (App Router)
+- **Framework**: Next.js 15 (App Router)
 - **Language**: TypeScript
 - **Styling**: Tailwind CSS + shadcn/ui
 - **Database**: Supabase (PostgreSQL)
@@ -83,7 +83,7 @@ src/
 ## Roadmap
 
 ### v1 — MVP
-- [x] Project setup (Next.js 14, TypeScript, Tailwind, shadcn/ui)
+- [x] Project setup (Next.js 15, TypeScript, Tailwind, shadcn/ui)
 - [x] Database schema (Supabase / PostgreSQL)
 - [x] Landing page
 - [ ] Authentication (sign up, login, logout)
