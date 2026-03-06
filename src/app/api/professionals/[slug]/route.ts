@@ -32,9 +32,30 @@ export async function GET(
       .order("sort_order", { ascending: true })
       .order("created_at", { ascending: true });
 
+    const [{ data: availability }, { data: blockedDates }] = await Promise.all([
+      supabase
+        .from("availability")
+        .select("day_of_week, active")
+        .eq("professional_id", professional.id)
+        .eq("active", true),
+      supabase
+        .from("blocked_dates")
+        .select("date")
+        .eq("professional_id", professional.id),
+    ]);
+
+    const activeDaysOfWeek = (availability ?? []).map(
+      (a: { day_of_week: number }) => a.day_of_week
+    );
+    const blockedDatesList = (blockedDates ?? []).map(
+      (b: { date: string }) => b.date
+    );
+
     return NextResponse.json({
       professional,
       services: services ?? [],
+      activeDaysOfWeek,
+      blockedDates: blockedDatesList,
     });
   } catch {
     return NextResponse.json(

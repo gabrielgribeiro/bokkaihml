@@ -1,5 +1,7 @@
 import { createClient } from "@/lib/supabase/server";
 import { NextRequest, NextResponse } from "next/server";
+import { sendAppointmentCancelledToClient } from "@/lib/email";
+import { formatDate } from "@/lib/utils";
 
 export async function PATCH(
   request: NextRequest,
@@ -21,7 +23,9 @@ export async function PATCH(
 
     const { data: appointment, error: fetchError } = await supabase
       .from("appointments")
-      .select("id, status")
+      .select(
+        "id, status, date, start_time, end_time, service_id, client_id, services(name), clients(name, email), professionals(name, business_name, slug, email)"
+      )
       .eq("id", id)
       .eq("professional_id", user.id)
       .single();
@@ -60,6 +64,36 @@ export async function PATCH(
         { status: 500 }
       );
     }
+
+    // Fire-and-forget cancellation email
+    (async () => {
+      try {
+        const service = Array.isArray(appointment.services)
+          ? appointment.services[0]
+          : appointment.services;
+        const client = Array.isArray(appointment.clients)
+          ? appointment.clients[0]
+          : appointment.clients;
+        const professional = Array.isArray(appointment.professionals)
+          ? appointment.professionals[0]
+          : appointment.professionals;
+
+        if (client && service && professional) {
+          await sendAppointmentCancelledToClient({
+            clientEmail: client.email,
+            clientName: client.name,
+            serviceName: service.name,
+            date: formatDate(appointment.date),
+            time: appointment.start_time.slice(0, 5),
+            cancellationReason: reason ?? null,
+            businessName: professional.business_name,
+            professionalSlug: professional.slug,
+          });
+        }
+      } catch (emailError) {
+        console.error("[email] Falha ao enviar e-mail de cancelamento:", emailError);
+      }
+    })();
 
     return NextResponse.json({ appointment: updated });
   } catch {

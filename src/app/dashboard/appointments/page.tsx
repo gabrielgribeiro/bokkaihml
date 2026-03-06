@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { formatCurrency } from "@/lib/utils";
 import { APP_URL } from "@/lib/constants";
+import { generateAppointmentReminderLink } from "@/lib/whatsapp";
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
@@ -294,6 +295,7 @@ function AppointmentTable({
   onComplete,
   onCancel,
   slug,
+  businessName,
 }: {
   appointments: AppointmentItem[];
   loading: boolean;
@@ -301,6 +303,7 @@ function AppointmentTable({
   onComplete: (a: AppointmentItem) => void;
   onCancel: (a: AppointmentItem) => void;
   slug: string;
+  businessName: string;
 }) {
   const today = new Date().toLocaleDateString("en-CA", {
     timeZone: "America/Sao_Paulo",
@@ -389,6 +392,23 @@ function AppointmentTable({
                     >
                       Detalhes
                     </button>
+                    {client?.phone && (
+                      <a
+                        href={generateAppointmentReminderLink({
+                          clientPhone: client.phone,
+                          clientName: client.name ?? "",
+                          serviceName: service?.name ?? "",
+                          date: formatAppointmentDate(appt.date),
+                          time: appt.start_time.slice(0, 5),
+                          businessName,
+                        })}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="mr-1 rounded px-2 py-1 text-xs font-medium text-[#25D366] hover:bg-green-50"
+                      >
+                        📱 WhatsApp
+                      </a>
+                    )}
                     {canAct && (
                       <>
                         <button
@@ -449,13 +469,30 @@ function AppointmentTable({
                 </div>
                 <StatusBadge status={appt.status} />
               </div>
-              <div className="mt-3 flex gap-2">
+              <div className="mt-3 flex gap-2 flex-wrap">
                 <button
                   onClick={() => onView(appt)}
                   className="rounded border border-gray-300 px-3 py-1 text-xs font-medium text-primary hover:bg-blue-50"
                 >
                   Detalhes
                 </button>
+                {client?.phone && (
+                  <a
+                    href={generateAppointmentReminderLink({
+                      clientPhone: client.phone,
+                      clientName: client.name ?? "",
+                      serviceName: service?.name ?? "",
+                      date: formatAppointmentDate(appt.date),
+                      time: appt.start_time.slice(0, 5),
+                      businessName,
+                    })}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="rounded border border-green-200 px-3 py-1 text-xs font-medium text-[#25D366] hover:bg-green-50"
+                  >
+                    📱 WhatsApp
+                  </a>
+                )}
                 {canAct && (
                   <>
                     <button
@@ -554,9 +591,11 @@ function Pagination({
 function AppointmentDetailModal({
   appointment,
   onClose,
+  businessName,
 }: {
   appointment: AppointmentItem;
   onClose: () => void;
+  businessName: string;
 }) {
   const service = Array.isArray(appointment.services)
     ? appointment.services[0]
@@ -638,7 +677,27 @@ function AppointmentDetailModal({
             ))}
           </dl>
         </div>
-        <div className="flex justify-end border-t px-6 py-4">
+        <div className="flex justify-between items-center border-t px-6 py-4">
+          <div>
+            {client?.phone && (
+              <a
+                href={generateAppointmentReminderLink({
+                  clientPhone: client.phone,
+                  clientName: client.name ?? "",
+                  serviceName: service?.name ?? "",
+                  date: formatAppointmentDate(appointment.date),
+                  time: appointment.start_time.slice(0, 5),
+                  businessName,
+                })}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1.5 rounded-md px-3 py-2 text-sm font-medium text-white hover:opacity-90"
+                style={{ backgroundColor: "#25D366" }}
+              >
+                📱 Enviar lembrete por WhatsApp
+              </a>
+            )}
+          </div>
           <button
             onClick={onClose}
             className="rounded-md border border-gray-300 px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50"
@@ -734,6 +793,7 @@ export default function AppointmentsPage() {
   const [stats, setStats] = useState<Stats | null>(null);
   const [services, setServices] = useState<ServiceOption[]>([]);
   const [slug, setSlug] = useState("");
+  const [businessName, setBusinessName] = useState("");
   const [filters, setFilters] = useState<Filters>(DEFAULT_FILTERS);
   const [viewingAppointment, setViewingAppointment] =
     useState<AppointmentItem | null>(null);
@@ -769,6 +829,7 @@ export default function AppointmentsPage() {
       if (profileRes.ok) {
         const json = await profileRes.json();
         setSlug(json.professional?.slug ?? "");
+        setBusinessName(json.professional?.business_name ?? "");
       }
     }
     init();
@@ -902,6 +963,7 @@ export default function AppointmentsPage() {
           onComplete={handleComplete}
           onCancel={setCancelingAppointment}
           slug={slug}
+          businessName={businessName}
         />
 
         <Pagination total={total} offset={offset} onPage={setOffset} />
@@ -911,6 +973,7 @@ export default function AppointmentsPage() {
         <AppointmentDetailModal
           appointment={viewingAppointment}
           onClose={() => setViewingAppointment(null)}
+          businessName={businessName}
         />
       )}
 

@@ -1,0 +1,146 @@
+import { Resend } from "resend";
+import { render } from "@react-email/components";
+import AppointmentConfirmed from "@/emails/appointment-confirmed";
+import AppointmentNotification from "@/emails/appointment-notification";
+import AppointmentCancelled from "@/emails/appointment-cancelled";
+import { generateICS } from "@/lib/calendar";
+import { APP_URL } from "@/lib/constants";
+
+const FROM_ADDRESS = "Bokkai <onboarding@resend.dev>";
+
+function getResendClient(): Resend | null {
+  const apiKey = process.env.RESEND_API_KEY;
+  if (!apiKey) {
+    console.log("[email] RESEND_API_KEY não configurada — e-mails desativados.");
+    return null;
+  }
+  return new Resend(apiKey);
+}
+
+export async function sendAppointmentConfirmationToClient(data: {
+  clientEmail: string;
+  clientName: string;
+  serviceName: string;
+  date: string;
+  time: string;
+  durationMinutes: number;
+  priceCents: number;
+  professionalName: string;
+  businessName: string;
+  appointmentId: string;
+  startDate: Date;
+  endDate: Date;
+  professionalSlug: string;
+  location?: string;
+}): Promise<void> {
+  const resend = getResendClient();
+  if (!resend) return;
+
+  const icsContent = generateICS({
+    title: `${data.serviceName} — ${data.businessName}`,
+    description: `Agendamento com ${data.professionalName} (${data.businessName})`,
+    startDate: data.startDate,
+    endDate: data.endDate,
+    location: data.location,
+    uid: `${data.appointmentId}@bokkai.com.br`,
+  });
+
+  const calendarDataUri = `data:text/calendar;charset=utf8,${encodeURIComponent(icsContent)}`;
+
+  const html = await render(
+    AppointmentConfirmed({
+      clientName: data.clientName,
+      serviceName: data.serviceName,
+      date: data.date,
+      time: data.time,
+      durationMinutes: data.durationMinutes,
+      priceCents: data.priceCents,
+      professionalName: data.professionalName,
+      businessName: data.businessName,
+      calendarDataUri,
+    })
+  );
+
+  await resend.emails.send({
+    from: FROM_ADDRESS,
+    to: data.clientEmail,
+    subject: `Agendamento confirmado — ${data.serviceName}`,
+    html,
+    attachments: [
+      {
+        filename: "agendamento.ics",
+        content: Buffer.from(icsContent).toString("base64"),
+        contentType: "text/calendar",
+      },
+    ],
+  });
+}
+
+export async function sendAppointmentNotificationToProfessional(data: {
+  professionalEmail: string;
+  clientName: string;
+  clientEmail: string;
+  clientPhone?: string | null;
+  serviceName: string;
+  date: string;
+  time: string;
+}): Promise<void> {
+  const resend = getResendClient();
+  if (!resend) return;
+
+  const dashboardUrl = `${APP_URL}/dashboard/appointments`;
+
+  const html = await render(
+    AppointmentNotification({
+      clientName: data.clientName,
+      clientEmail: data.clientEmail,
+      clientPhone: data.clientPhone,
+      serviceName: data.serviceName,
+      date: data.date,
+      time: data.time,
+      dashboardUrl,
+    })
+  );
+
+  await resend.emails.send({
+    from: FROM_ADDRESS,
+    to: data.professionalEmail,
+    subject: `Novo agendamento: ${data.clientName} — ${data.serviceName}`,
+    html,
+  });
+}
+
+export async function sendAppointmentCancelledToClient(data: {
+  clientEmail: string;
+  clientName: string;
+  serviceName: string;
+  date: string;
+  time: string;
+  cancellationReason?: string | null;
+  businessName: string;
+  professionalSlug: string;
+}): Promise<void> {
+  const resend = getResendClient();
+  if (!resend) return;
+
+  const bookingUrl = `${APP_URL}/${data.professionalSlug}`;
+
+  const html = await render(
+    AppointmentCancelled({
+      clientName: data.clientName,
+      serviceName: data.serviceName,
+      date: data.date,
+      time: data.time,
+      cancellationReason: data.cancellationReason,
+      bookingUrl,
+      businessName: data.businessName,
+    })
+  );
+
+  await resend.emails.send({
+    from: FROM_ADDRESS,
+    to: data.clientEmail,
+    subject: `Agendamento cancelado — ${data.serviceName}`,
+    html,
+  });
+}

@@ -1,6 +1,11 @@
 import { createClient } from "@/lib/supabase/server";
 import { NextRequest, NextResponse } from "next/server";
 import { calculateSlots } from "@/lib/slots";
+import {
+  sendAppointmentConfirmationToClient,
+  sendAppointmentNotificationToProfessional,
+} from "@/lib/email";
+import { formatDate } from "@/lib/utils";
 
 export async function GET(request: NextRequest) {
   try {
@@ -137,7 +142,7 @@ export async function POST(request: NextRequest) {
         .single(),
       supabase
         .from("professionals")
-        .select("slot_interval_minutes")
+        .select("slot_interval_minutes, email, name, business_name, slug, address")
         .eq("id", professional_id)
         .single(),
     ]);
@@ -244,6 +249,47 @@ export async function POST(request: NextRequest) {
     if (apptError) {
       return NextResponse.json({ error: apptError.message }, { status: 500 });
     }
+
+    // Fire-and-forget emails — do not block the response
+    (async () => {
+      try {
+        const [startHour, startMin] = start_time.split(":").map(Number);
+        const [endHour, endMin] = end_time.split(":").map(Number);
+        const startDate = new Date(year, month - 1, day, startHour, startMin);
+        const endDate = new Date(year, month - 1, day, endHour, endMin);
+        const formattedDate = formatDate(date);
+
+        await Promise.all([
+          sendAppointmentConfirmationToClient({
+            clientEmail: client_email,
+            clientName: client_name,
+            serviceName: service.name,
+            date: formattedDate,
+            time: `${start_time.slice(0, 5)} – ${end_time.slice(0, 5)}`,
+            durationMinutes: service.duration_minutes,
+            priceCents: service.price_cents,
+            professionalName: professional.name,
+            businessName: professional.business_name,
+            appointmentId: appointment.id,
+            startDate,
+            endDate,
+            professionalSlug: professional.slug,
+            location: professional.address ?? undefined,
+          }),
+          sendAppointmentNotificationToProfessional({
+            professionalEmail: professional.email,
+            clientName: client_name,
+            clientEmail: client_email,
+            clientPhone: client_phone ?? null,
+            serviceName: service.name,
+            date: formattedDate,
+            time: start_time.slice(0, 5),
+          }),
+        ]);
+      } catch (emailError) {
+        console.error("[email] Falha ao enviar e-mails:", emailError);
+      }
+    })();
 
     return NextResponse.json({ appointment }, { status: 201 });
   } catch {
