@@ -33,6 +33,12 @@ export default function DashboardLayout({
             Disponibilidade
           </Link>
           <Link
+            href="/dashboard/appointments"
+            className="flex items-center gap-3 rounded-md px-3 py-2 text-sm font-medium text-blue-100 hover:bg-blue-800 hover:text-white transition-colors"
+          >
+            Agendamentos
+          </Link>
+          <Link
             href="/dashboard/settings"
             className="flex items-center gap-3 rounded-md px-3 py-2 text-sm font-medium text-blue-100 hover:bg-blue-800 hover:text-white transition-colors"
           >
