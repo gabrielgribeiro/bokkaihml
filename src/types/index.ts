@@ -1,0 +1,67 @@
+export interface Professional {
+  id: string;
+  email: string;
+  name: string;
+  business_name: string;
+  slug: string;
+  business_type: 'barbershop' | 'clinic' | 'personal_trainer' | 'other';
+  description?: string;
+  logo_url?: string;
+  address?: string;
+  phone?: string;
+  cancellation_policy_minutes: number;
+  slot_interval_minutes: 15 | 30 | 45 | 60;
+  created_at: string;
+}
+
+export interface Service {
+  id: string;
+  professional_id: string;
+  name: string;
+  duration_minutes: number;
+  price_cents: number;
+  active: boolean;
+  sort_order: number;
+  created_at: string;
+}
+
+export interface Availability {
+  id: string;
+  professional_id: string;
+  day_of_week: number;
+  start_time: string;
+  end_time: string;
+  break_start?: string;
+  break_end?: string;
+  active: boolean;
+}
+
+export interface Client {
+  id: string;
+  email: string;
+  name: string;
+  phone?: string;
+  created_at: string;
+}
+
+export interface Appointment {
+  id: string;
+  professional_id: string;
+  service_id: string;
+  client_id: string;
+  date: string;
+  start_time: string;
+  end_time: string;
+  status: 'confirmed' | 'cancelled' | 'completed';
+  cancelled_at?: string;
+  cancellation_reason?: string;
+  notes?: string;
+  created_at: string;
+}
+
+export interface BlockedDate {
+  id: string;
+  professional_id: string;
+  date: string;
+  reason?: string;
+}
