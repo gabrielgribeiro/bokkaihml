@@ -1,0 +1,929 @@
+"use client";
+
+import { useCallback, useEffect, useState } from "react";
+import { formatCurrency } from "@/lib/utils";
+import { APP_URL } from "@/lib/constants";
+
+// ── Types ─────────────────────────────────────────────────────────────────────
+
+type AppointmentStatus = "confirmed" | "completed" | "cancelled";
+
+interface AppointmentService {
+  id: string;
+  name: string;
+  price_cents: number;
+  duration_minutes: number;
+}
+
+interface AppointmentClient {
+  id: string;
+  name: string;
+  email: string;
+  phone?: string | null;
+}
+
+interface AppointmentItem {
+  id: string;
+  date: string;
+  start_time: string;
+  end_time: string;
+  status: AppointmentStatus;
+  notes?: string | null;
+  cancelled_at?: string | null;
+  cancellation_reason?: string | null;
+  created_at: string;
+  service_id: string;
+  client_id: string;
+  services: AppointmentService | AppointmentService[] | null;
+  clients: AppointmentClient | AppointmentClient[] | null;
+}
+
+interface Stats {
+  today: number;
+  this_week: number;
+  this_month: number;
+  revenue_month: number;
+}
+
+interface ServiceOption {
+  id: string;
+  name: string;
+}
+
+// ── Toast ─────────────────────────────────────────────────────────────────────
+
+type ToastType = "success" | "error";
+
+interface ToastMessage {
+  id: number;
+  message: string;
+  type: ToastType;
+}
+
+function Toast({
+  toasts,
+  dismiss,
+}: {
+  toasts: ToastMessage[];
+  dismiss: (id: number) => void;
+}) {
+  return (
+    <div className="fixed bottom-6 right-6 z-50 flex flex-col gap-2">
+      {toasts.map((t) => (
+        <div
+          key={t.id}
+          className={`flex items-center gap-3 rounded-lg px-4 py-3 text-sm font-medium text-white shadow-lg transition-all ${
+            t.type === "success" ? "bg-secondary" : "bg-red-500"
+          }`}
+        >
+          <span>{t.message}</span>
+          <button
+            onClick={() => dismiss(t.id)}
+            className="ml-2 opacity-70 hover:opacity-100"
+          >
+            ✕
+          </button>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+// ── Status Badge ──────────────────────────────────────────────────────────────
+
+function StatusBadge({ status }: { status: AppointmentStatus }) {
+  const config: Record<
+    AppointmentStatus,
+    { label: string; className: string }
+  > = {
+    confirmed: {
+      label: "Confirmado",
+      className: "bg-green-100 text-green-800",
+    },
+    completed: { label: "Concluído", className: "bg-blue-100 text-blue-800" },
+    cancelled: { label: "Cancelado", className: "bg-red-100 text-red-700" },
+  };
+  const { label, className } = config[status];
+  return (
+    <span
+      className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium ${className}`}
+    >
+      {label}
+    </span>
+  );
+}
+
+// ── Stats Cards ───────────────────────────────────────────────────────────────
+
+function StatsCards({ stats }: { stats: Stats | null }) {
+  const items = [
+    {
+      emoji: "📅",
+      label: "Hoje",
+      value: stats?.today ?? "—",
+      suffix: "agendamentos",
+    },
+    {
+      emoji: "📆",
+      label: "Esta semana",
+      value: stats?.this_week ?? "—",
+      suffix: "agendamentos",
+    },
+    {
+      emoji: "📊",
+      label: "Este mês",
+      value: stats?.this_month ?? "—",
+      suffix: "agendamentos",
+    },
+    {
+      emoji: "💰",
+      label: "Faturamento do mês",
+      value:
+        stats != null ? formatCurrency(stats.revenue_month) : "—",
+      suffix: null,
+    },
+  ];
+
+  return (
+    <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      {items.map((item) => (
+        <div
+          key={item.label}
+          className="rounded-xl border bg-white p-5 shadow-sm"
+        >
+          <div className="flex items-center gap-2">
+            <span className="text-xl">{item.emoji}</span>
+            <span className="text-sm font-medium text-gray-500">
+              {item.label}
+            </span>
+          </div>
+          <p className="mt-3 text-2xl font-bold text-primary">
+            {item.value}
+            {item.suffix && (
+              <span className="ml-1 text-sm font-normal text-gray-400">
+                {item.suffix}
+              </span>
+            )}
+          </p>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+// ── Filters ───────────────────────────────────────────────────────────────────
+
+type StatusTab = "upcoming" | "completed" | "cancelled" | "all";
+
+const STATUS_TABS: { value: StatusTab; label: string }[] = [
+  { value: "upcoming", label: "Próximos" },
+  { value: "completed", label: "Concluídos" },
+  { value: "cancelled", label: "Cancelados" },
+  { value: "all", label: "Todos" },
+];
+
+interface Filters {
+  status: StatusTab;
+  date_from: string;
+  date_to: string;
+  service_id: string;
+  search: string;
+}
+
+function AppointmentFilters({
+  filters,
+  services,
+  onChange,
+}: {
+  filters: Filters;
+  services: ServiceOption[];
+  onChange: (f: Partial<Filters>) => void;
+}) {
+  return (
+    <div className="space-y-4">
+      {/* Status tabs */}
+      <div className="flex flex-wrap gap-1 rounded-lg border bg-white p-1 shadow-sm">
+        {STATUS_TABS.map((tab) => (
+          <button
+            key={tab.value}
+            onClick={() => onChange({ status: tab.value })}
+            className={`rounded-md px-4 py-1.5 text-sm font-medium transition-colors ${
+              filters.status === tab.value
+                ? "bg-primary text-white"
+                : "text-gray-600 hover:bg-gray-100"
+            }`}
+          >
+            {tab.label}
+          </button>
+        ))}
+      </div>
+
+      {/* Additional filters */}
+      <div className="flex flex-wrap items-center gap-3 rounded-xl border bg-white p-4 shadow-sm">
+        <div className="flex items-center gap-2">
+          <label className="text-xs font-medium text-gray-500">De</label>
+          <input
+            type="date"
+            value={filters.date_from}
+            onChange={(e) => onChange({ date_from: e.target.value })}
+            className="rounded-md border border-gray-300 px-2 py-1.5 text-sm focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary"
+          />
+        </div>
+        <div className="flex items-center gap-2">
+          <label className="text-xs font-medium text-gray-500">Até</label>
+          <input
+            type="date"
+            value={filters.date_to}
+            onChange={(e) => onChange({ date_to: e.target.value })}
+            className="rounded-md border border-gray-300 px-2 py-1.5 text-sm focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary"
+          />
+        </div>
+        <select
+          value={filters.service_id}
+          onChange={(e) => onChange({ service_id: e.target.value })}
+          className="rounded-md border border-gray-300 px-2 py-1.5 text-sm focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary"
+        >
+          <option value="">Todos os serviços</option>
+          {services.map((s) => (
+            <option key={s.id} value={s.id}>
+              {s.name}
+            </option>
+          ))}
+        </select>
+        <input
+          type="text"
+          placeholder="Buscar por cliente…"
+          value={filters.search}
+          onChange={(e) => onChange({ search: e.target.value })}
+          className="min-w-[180px] rounded-md border border-gray-300 px-3 py-1.5 text-sm focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary"
+        />
+        {(filters.date_from ||
+          filters.date_to ||
+          filters.service_id ||
+          filters.search) && (
+          <button
+            onClick={() =>
+              onChange({ date_from: "", date_to: "", service_id: "", search: "" })
+            }
+            className="text-xs font-medium text-gray-500 hover:text-gray-800 underline"
+          >
+            Limpar filtros
+          </button>
+        )}
+      </div>
+    </div>
+  );
+}
+
+// ── Appointment Table ─────────────────────────────────────────────────────────
+
+function formatAppointmentDate(dateStr: string): string {
+  const [y, m, d] = dateStr.split("-").map(Number);
+  return new Intl.DateTimeFormat("pt-BR", {
+    day: "2-digit",
+    month: "2-digit",
+    year: "numeric",
+    timeZone: "UTC",
+  }).format(new Date(Date.UTC(y, m - 1, d)));
+}
+
+function AppointmentTable({
+  appointments,
+  loading,
+  onView,
+  onComplete,
+  onCancel,
+  slug,
+}: {
+  appointments: AppointmentItem[];
+  loading: boolean;
+  onView: (a: AppointmentItem) => void;
+  onComplete: (a: AppointmentItem) => void;
+  onCancel: (a: AppointmentItem) => void;
+  slug: string;
+}) {
+  const today = new Date().toLocaleDateString("en-CA", {
+    timeZone: "America/Sao_Paulo",
+  });
+
+  if (loading) {
+    return (
+      <div className="rounded-xl border bg-white p-12 text-center text-gray-500 shadow-sm">
+        Carregando agendamentos…
+      </div>
+    );
+  }
+
+  if (appointments.length === 0) {
+    const profileUrl = slug ? `${APP_URL}/${slug}` : null;
+    return (
+      <div className="rounded-xl border bg-white p-12 text-center shadow-sm">
+        <p className="text-gray-500">
+          Nenhum agendamento encontrado. Compartilhe seu link para receber
+          agendamentos!
+        </p>
+        {profileUrl && (
+          <p className="mt-3 text-sm font-medium text-secondary">
+            <a href={profileUrl} target="_blank" rel="noopener noreferrer">
+              {profileUrl}
+            </a>
+          </p>
+        )}
+      </div>
+    );
+  }
+
+  return (
+    <div className="overflow-hidden rounded-xl border bg-white shadow-sm">
+      {/* Desktop table */}
+      <div className="hidden md:block">
+        <table className="w-full text-sm">
+          <thead className="border-b bg-gray-50 text-left text-xs font-semibold uppercase tracking-wide text-gray-500">
+            <tr>
+              <th className="px-6 py-3">Data</th>
+              <th className="px-6 py-3">Horário</th>
+              <th className="px-6 py-3">Cliente</th>
+              <th className="px-6 py-3">Serviço</th>
+              <th className="px-6 py-3">Preço</th>
+              <th className="px-6 py-3">Status</th>
+              <th className="px-6 py-3 text-right">Ações</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y">
+            {appointments.map((appt) => {
+              const service = Array.isArray(appt.services)
+                ? appt.services[0]
+                : appt.services;
+              const client = Array.isArray(appt.clients)
+                ? appt.clients[0]
+                : appt.clients;
+              const isFuture = appt.date >= today;
+              const canAct = appt.status === "confirmed";
+
+              return (
+                <tr key={appt.id} className="hover:bg-gray-50">
+                  <td className="px-6 py-4 font-medium text-foreground">
+                    {formatAppointmentDate(appt.date)}
+                  </td>
+                  <td className="px-6 py-4 text-gray-600">
+                    {appt.start_time.slice(0, 5)} – {appt.end_time.slice(0, 5)}
+                  </td>
+                  <td className="px-6 py-4 text-foreground">
+                    {client?.name ?? "—"}
+                  </td>
+                  <td className="px-6 py-4 text-gray-600">
+                    {service?.name ?? "—"}
+                  </td>
+                  <td className="px-6 py-4 text-gray-600">
+                    {service?.price_cents != null
+                      ? formatCurrency(service.price_cents)
+                      : "—"}
+                  </td>
+                  <td className="px-6 py-4">
+                    <StatusBadge status={appt.status} />
+                  </td>
+                  <td className="px-6 py-4 text-right">
+                    <button
+                      onClick={() => onView(appt)}
+                      className="mr-1 rounded px-2 py-1 text-xs font-medium text-primary hover:bg-blue-50"
+                    >
+                      Detalhes
+                    </button>
+                    {canAct && (
+                      <>
+                        <button
+                          onClick={() => onComplete(appt)}
+                          className="mr-1 rounded px-2 py-1 text-xs font-medium text-blue-600 hover:bg-blue-50"
+                        >
+                          Concluir
+                        </button>
+                        {isFuture && (
+                          <button
+                            onClick={() => onCancel(appt)}
+                            className="rounded px-2 py-1 text-xs font-medium text-red-600 hover:bg-red-50"
+                          >
+                            Cancelar
+                          </button>
+                        )}
+                      </>
+                    )}
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+
+      {/* Mobile cards */}
+      <ul className="divide-y md:hidden">
+        {appointments.map((appt) => {
+          const service = Array.isArray(appt.services)
+            ? appt.services[0]
+            : appt.services;
+          const client = Array.isArray(appt.clients)
+            ? appt.clients[0]
+            : appt.clients;
+          const isFuture = appt.date >= today;
+          const canAct = appt.status === "confirmed";
+
+          return (
+            <li key={appt.id} className="p-4">
+              <div className="flex items-start justify-between gap-2">
+                <div className="min-w-0">
+                  <p className="font-medium text-foreground">
+                    {client?.name ?? "—"}
+                  </p>
+                  <p className="mt-0.5 text-sm text-gray-500">
+                    {service?.name ?? "—"}
+                  </p>
+                  <p className="mt-1 text-sm text-gray-600">
+                    {formatAppointmentDate(appt.date)} ·{" "}
+                    {appt.start_time.slice(0, 5)} – {appt.end_time.slice(0, 5)}
+                  </p>
+                  {service?.price_cents != null && (
+                    <p className="mt-0.5 text-sm font-medium text-secondary">
+                      {formatCurrency(service.price_cents)}
+                    </p>
+                  )}
+                </div>
+                <StatusBadge status={appt.status} />
+              </div>
+              <div className="mt-3 flex gap-2">
+                <button
+                  onClick={() => onView(appt)}
+                  className="rounded border border-gray-300 px-3 py-1 text-xs font-medium text-primary hover:bg-blue-50"
+                >
+                  Detalhes
+                </button>
+                {canAct && (
+                  <>
+                    <button
+                      onClick={() => onComplete(appt)}
+                      className="rounded border border-blue-200 px-3 py-1 text-xs font-medium text-blue-600 hover:bg-blue-50"
+                    >
+                      Concluir
+                    </button>
+                    {isFuture && (
+                      <button
+                        onClick={() => onCancel(appt)}
+                        className="rounded border border-red-200 px-3 py-1 text-xs font-medium text-red-600 hover:bg-red-50"
+                      >
+                        Cancelar
+                      </button>
+                    )}
+                  </>
+                )}
+              </div>
+            </li>
+          );
+        })}
+      </ul>
+    </div>
+  );
+}
+
+// ── Pagination ────────────────────────────────────────────────────────────────
+
+const PAGE_SIZE = 20;
+
+function Pagination({
+  total,
+  offset,
+  onPage,
+}: {
+  total: number;
+  offset: number;
+  onPage: (offset: number) => void;
+}) {
+  const totalPages = Math.ceil(total / PAGE_SIZE);
+  const currentPage = Math.floor(offset / PAGE_SIZE) + 1;
+
+  if (totalPages <= 1) return null;
+
+  return (
+    <div className="flex items-center justify-between rounded-xl border bg-white px-6 py-3 shadow-sm">
+      <p className="text-sm text-gray-500">
+        Mostrando {offset + 1}–{Math.min(offset + PAGE_SIZE, total)} de{" "}
+        {total} agendamentos
+      </p>
+      <div className="flex gap-1">
+        <button
+          disabled={currentPage === 1}
+          onClick={() => onPage(offset - PAGE_SIZE)}
+          className="rounded px-3 py-1 text-sm font-medium text-gray-600 hover:bg-gray-100 disabled:opacity-40"
+        >
+          ← Anterior
+        </button>
+        {Array.from({ length: Math.min(totalPages, 5) }, (_, i) => {
+          let page = i + 1;
+          if (totalPages > 5) {
+            if (currentPage <= 3) page = i + 1;
+            else if (currentPage >= totalPages - 2)
+              page = totalPages - 4 + i;
+            else page = currentPage - 2 + i;
+          }
+          return (
+            <button
+              key={page}
+              onClick={() => onPage((page - 1) * PAGE_SIZE)}
+              className={`rounded px-3 py-1 text-sm font-medium ${
+                page === currentPage
+                  ? "bg-primary text-white"
+                  : "text-gray-600 hover:bg-gray-100"
+              }`}
+            >
+              {page}
+            </button>
+          );
+        })}
+        <button
+          disabled={currentPage === totalPages}
+          onClick={() => onPage(offset + PAGE_SIZE)}
+          className="rounded px-3 py-1 text-sm font-medium text-gray-600 hover:bg-gray-100 disabled:opacity-40"
+        >
+          Próxima →
+        </button>
+      </div>
+    </div>
+  );
+}
+
+// ── Detail Modal ──────────────────────────────────────────────────────────────
+
+function AppointmentDetailModal({
+  appointment,
+  onClose,
+}: {
+  appointment: AppointmentItem;
+  onClose: () => void;
+}) {
+  const service = Array.isArray(appointment.services)
+    ? appointment.services[0]
+    : appointment.services;
+  const client = Array.isArray(appointment.clients)
+    ? appointment.clients[0]
+    : appointment.clients;
+
+  const rows: { label: string; value: string | null | undefined }[] = [
+    { label: "Cliente", value: client?.name },
+    { label: "E-mail", value: client?.email },
+    { label: "Telefone", value: client?.phone ?? "Não informado" },
+    { label: "Serviço", value: service?.name },
+    {
+      label: "Duração",
+      value: service?.duration_minutes
+        ? `${service.duration_minutes} minutos`
+        : undefined,
+    },
+    {
+      label: "Preço",
+      value:
+        service?.price_cents != null
+          ? formatCurrency(service.price_cents)
+          : undefined,
+    },
+    { label: "Data", value: formatAppointmentDate(appointment.date) },
+    {
+      label: "Horário",
+      value: `${appointment.start_time.slice(0, 5)} – ${appointment.end_time.slice(0, 5)}`,
+    },
+    {
+      label: "Observações",
+      value: appointment.notes ?? "Nenhuma observação",
+    },
+    {
+      label: "Criado em",
+      value: new Date(appointment.created_at).toLocaleString("pt-BR", {
+        timeZone: "America/Sao_Paulo",
+      }),
+    },
+  ];
+
+  if (appointment.cancellation_reason) {
+    rows.push({
+      label: "Motivo do cancelamento",
+      value: appointment.cancellation_reason,
+    });
+  }
+
+  return (
+    <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/50 p-4">
+      <div className="w-full max-w-lg rounded-xl bg-white shadow-xl">
+        <div className="flex items-center justify-between border-b px-6 py-4">
+          <h2 className="text-lg font-semibold text-foreground">
+            Detalhes do Agendamento
+          </h2>
+          <div className="flex items-center gap-3">
+            <StatusBadge status={appointment.status} />
+            <button
+              onClick={onClose}
+              className="text-gray-400 hover:text-gray-600"
+            >
+              ✕
+            </button>
+          </div>
+        </div>
+        <div className="max-h-[60vh] overflow-y-auto px-6 py-4">
+          <dl className="space-y-3">
+            {rows.map((row) => (
+              <div key={row.label} className="flex gap-4">
+                <dt className="w-40 shrink-0 text-sm font-medium text-gray-500">
+                  {row.label}
+                </dt>
+                <dd className="text-sm text-foreground">
+                  {row.value ?? "—"}
+                </dd>
+              </div>
+            ))}
+          </dl>
+        </div>
+        <div className="flex justify-end border-t px-6 py-4">
+          <button
+            onClick={onClose}
+            className="rounded-md border border-gray-300 px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50"
+          >
+            Fechar
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ── Cancel Dialog ─────────────────────────────────────────────────────────────
+
+function CancelDialog({
+  appointment,
+  onConfirm,
+  onClose,
+  loading,
+}: {
+  appointment: AppointmentItem;
+  onConfirm: (reason: string) => void;
+  onClose: () => void;
+  loading: boolean;
+}) {
+  const [reason, setReason] = useState("");
+  const client = Array.isArray(appointment.clients)
+    ? appointment.clients[0]
+    : appointment.clients;
+
+  return (
+    <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/50 p-4">
+      <div className="w-full max-w-md rounded-xl bg-white shadow-xl">
+        <div className="border-b px-6 py-4">
+          <h2 className="text-lg font-semibold text-foreground">
+            Cancelar Agendamento
+          </h2>
+          <p className="mt-1 text-sm text-gray-600">
+            Cancelar agendamento de{" "}
+            <span className="font-medium">{client?.name ?? "cliente"}</span> em{" "}
+            {formatAppointmentDate(appointment.date)} às{" "}
+            {appointment.start_time.slice(0, 5)}?
+          </p>
+        </div>
+        <div className="px-6 py-4">
+          <label className="block text-sm font-medium text-gray-700">
+            Motivo (opcional)
+          </label>
+          <textarea
+            value={reason}
+            onChange={(e) => setReason(e.target.value)}
+            rows={3}
+            placeholder="Informe o motivo do cancelamento…"
+            className="mt-1 block w-full rounded-md border border-gray-300 px-3 py-2 text-sm focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary"
+          />
+        </div>
+        <div className="flex justify-end gap-3 border-t px-6 py-4">
+          <button
+            onClick={onClose}
+            disabled={loading}
+            className="rounded-md border border-gray-300 px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 disabled:opacity-50"
+          >
+            Voltar
+          </button>
+          <button
+            onClick={() => onConfirm(reason)}
+            disabled={loading}
+            className="rounded-md bg-red-600 px-4 py-2 text-sm font-medium text-white hover:bg-red-700 disabled:opacity-50"
+          >
+            {loading ? "Cancelando…" : "Confirmar cancelamento"}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ── Main Page ─────────────────────────────────────────────────────────────────
+
+const DEFAULT_FILTERS: Filters = {
+  status: "upcoming",
+  date_from: "",
+  date_to: "",
+  service_id: "",
+  search: "",
+};
+
+export default function AppointmentsPage() {
+  const [appointments, setAppointments] = useState<AppointmentItem[]>([]);
+  const [total, setTotal] = useState(0);
+  const [offset, setOffset] = useState(0);
+  const [loading, setLoading] = useState(true);
+  const [stats, setStats] = useState<Stats | null>(null);
+  const [services, setServices] = useState<ServiceOption[]>([]);
+  const [slug, setSlug] = useState("");
+  const [filters, setFilters] = useState<Filters>(DEFAULT_FILTERS);
+  const [viewingAppointment, setViewingAppointment] =
+    useState<AppointmentItem | null>(null);
+  const [cancelingAppointment, setCancelingAppointment] =
+    useState<AppointmentItem | null>(null);
+  const [actionLoading, setActionLoading] = useState(false);
+  const [toasts, setToasts] = useState<ToastMessage[]>([]);
+
+  function addToast(message: string, type: ToastType = "success") {
+    const id = Date.now();
+    setToasts((prev) => [...prev, { id, message, type }]);
+    setTimeout(
+      () => setToasts((prev) => prev.filter((t) => t.id !== id)),
+      4000
+    );
+  }
+
+  function dismissToast(id: number) {
+    setToasts((prev) => prev.filter((t) => t.id !== id));
+  }
+
+  // Fetch professional slug and services (once)
+  useEffect(() => {
+    async function init() {
+      const [servicesRes, profileRes] = await Promise.all([
+        fetch("/api/services"),
+        fetch("/api/professionals"),
+      ]);
+      if (servicesRes.ok) {
+        const json = await servicesRes.json();
+        setServices(json.services ?? []);
+      }
+      if (profileRes.ok) {
+        const json = await profileRes.json();
+        setSlug(json.professional?.slug ?? "");
+      }
+    }
+    init();
+  }, []);
+
+  // Fetch stats (on mount)
+  useEffect(() => {
+    fetch("/api/appointments/stats")
+      .then((r) => r.json())
+      .then((json) => {
+        if (json.today != null) setStats(json);
+      });
+  }, []);
+
+  const fetchAppointments = useCallback(
+    async (currentFilters: Filters, currentOffset: number) => {
+      setLoading(true);
+      try {
+        const params = new URLSearchParams();
+        params.set("status", currentFilters.status);
+        if (currentFilters.date_from)
+          params.set("date_from", currentFilters.date_from);
+        if (currentFilters.date_to)
+          params.set("date_to", currentFilters.date_to);
+        if (currentFilters.service_id)
+          params.set("service_id", currentFilters.service_id);
+        if (currentFilters.search)
+          params.set("search", currentFilters.search);
+        params.set("limit", String(PAGE_SIZE));
+        params.set("offset", String(currentOffset));
+
+        const res = await fetch(`/api/appointments?${params.toString()}`);
+        const json = await res.json();
+        if (res.ok) {
+          setAppointments(json.appointments ?? []);
+          setTotal(json.total ?? 0);
+        }
+      } finally {
+        setLoading(false);
+      }
+    },
+    []
+  );
+
+  // Refetch when filters or offset change
+  useEffect(() => {
+    fetchAppointments(filters, offset);
+  }, [fetchAppointments, filters, offset]);
+
+  function handleFilterChange(partial: Partial<Filters>) {
+    setFilters((prev) => ({ ...prev, ...partial }));
+    setOffset(0); // reset to first page on filter change
+  }
+
+  async function handleComplete(appt: AppointmentItem) {
+    setActionLoading(true);
+    try {
+      const res = await fetch(`/api/appointments/${appt.id}/complete`, {
+        method: "PATCH",
+      });
+      const json = await res.json();
+      if (!res.ok) {
+        addToast(json.error ?? "Erro ao concluir agendamento.", "error");
+        return;
+      }
+      addToast("Agendamento marcado como concluído!");
+      await fetchAppointments(filters, offset);
+      // Refresh stats
+      fetch("/api/appointments/stats")
+        .then((r) => r.json())
+        .then((s) => {
+          if (s.today != null) setStats(s);
+        });
+    } finally {
+      setActionLoading(false);
+    }
+  }
+
+  async function handleCancel(reason: string) {
+    if (!cancelingAppointment) return;
+    setActionLoading(true);
+    try {
+      const res = await fetch(
+        `/api/appointments/${cancelingAppointment.id}/cancel`,
+        {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ reason }),
+        }
+      );
+      const json = await res.json();
+      if (!res.ok) {
+        addToast(json.error ?? "Erro ao cancelar agendamento.", "error");
+        return;
+      }
+      setCancelingAppointment(null);
+      addToast("Agendamento cancelado.");
+      await fetchAppointments(filters, offset);
+      fetch("/api/appointments/stats")
+        .then((r) => r.json())
+        .then((s) => {
+          if (s.today != null) setStats(s);
+        });
+    } finally {
+      setActionLoading(false);
+    }
+  }
+
+  return (
+    <div className="p-6 md:p-8">
+      <div className="mb-6">
+        <h1 className="text-2xl font-bold text-foreground">Agendamentos</h1>
+        <p className="mt-1 text-sm text-gray-500">
+          Gerencie todos os seus agendamentos.
+        </p>
+      </div>
+
+      <div className="space-y-6">
+        <StatsCards stats={stats} />
+
+        <AppointmentFilters
+          filters={filters}
+          services={services}
+          onChange={handleFilterChange}
+        />
+
+        <AppointmentTable
+          appointments={appointments}
+          loading={loading}
+          onView={setViewingAppointment}
+          onComplete={handleComplete}
+          onCancel={setCancelingAppointment}
+          slug={slug}
+        />
+
+        <Pagination total={total} offset={offset} onPage={setOffset} />
+      </div>
+
+      {viewingAppointment && (
+        <AppointmentDetailModal
+          appointment={viewingAppointment}
+          onClose={() => setViewingAppointment(null)}
+        />
+      )}
+
+      {cancelingAppointment && (
+        <CancelDialog
+          appointment={cancelingAppointment}
+          onConfirm={handleCancel}
+          onClose={() => setCancelingAppointment(null)}
+          loading={actionLoading}
+        />
+      )}
+
+      <Toast toasts={toasts} dismiss={dismissToast} />
+    </div>
+  );
+}
