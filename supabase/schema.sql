@@ -77,12 +77,36 @@ CREATE TABLE blocked_dates (
   UNIQUE(professional_id, date)
 );
 
+-- Teams table
+CREATE TABLE teams (
+  id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+  name TEXT NOT NULL,
+  slug TEXT UNIQUE NOT NULL,
+  owner_id UUID NOT NULL REFERENCES professionals(id) ON DELETE CASCADE,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+-- Team members table
+CREATE TABLE team_members (
+  id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+  team_id UUID NOT NULL REFERENCES teams(id) ON DELETE CASCADE,
+  professional_id UUID NOT NULL REFERENCES professionals(id) ON DELETE CASCADE,
+  role TEXT NOT NULL CHECK (role IN ('owner', 'admin', 'member')),
+  invited_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  accepted_at TIMESTAMPTZ,
+  UNIQUE(team_id, professional_id)
+);
+
 -- Indexes
 CREATE INDEX idx_appointments_professional_date ON appointments(professional_id, date);
 CREATE INDEX idx_appointments_client ON appointments(client_id);
 CREATE INDEX idx_services_professional ON services(professional_id);
 CREATE INDEX idx_availability_professional ON availability(professional_id);
 CREATE INDEX idx_blocked_dates_professional ON blocked_dates(professional_id);
+CREATE INDEX idx_teams_owner ON teams(owner_id);
+CREATE INDEX idx_teams_slug ON teams(slug);
+CREATE INDEX idx_team_members_team ON team_members(team_id);
+CREATE INDEX idx_team_members_professional ON team_members(professional_id);
 
 -- Row Level Security
 ALTER TABLE professionals ENABLE ROW LEVEL SECURITY;
@@ -91,6 +115,8 @@ ALTER TABLE availability ENABLE ROW LEVEL SECURITY;
 ALTER TABLE appointments ENABLE ROW LEVEL SECURITY;
 ALTER TABLE clients ENABLE ROW LEVEL SECURITY;
 ALTER TABLE blocked_dates ENABLE ROW LEVEL SECURITY;
+ALTER TABLE teams ENABLE ROW LEVEL SECURITY;
+ALTER TABLE team_members ENABLE ROW LEVEL SECURITY;
 
 -- RLS Policies
 -- Professionals: users can only access their own record
@@ -137,3 +163,55 @@ CREATE POLICY "blocked_dates_select" ON blocked_dates
 
 CREATE POLICY "blocked_dates_manage_own" ON blocked_dates
   FOR ALL USING (auth.uid()::text = professional_id::text);
+
+-- Teams: owner can manage, members can view
+CREATE POLICY "teams_select_member" ON teams
+  FOR SELECT USING (
+    auth.uid()::text = owner_id::text OR
+    EXISTS (
+      SELECT 1 FROM team_members
+      WHERE team_id = teams.id AND professional_id::text = auth.uid()::text
+    )
+  );
+
+CREATE POLICY "teams_insert_own" ON teams
+  FOR INSERT WITH CHECK (auth.uid()::text = owner_id::text);
+
+CREATE POLICY "teams_update_own" ON teams
+  FOR UPDATE USING (auth.uid()::text = owner_id::text);
+
+CREATE POLICY "teams_delete_own" ON teams
+  FOR DELETE USING (auth.uid()::text = owner_id::text);
+
+-- Also allow public read on teams (for slug-based booking page)
+CREATE POLICY "teams_public_select" ON teams
+  FOR SELECT USING (TRUE);
+
+-- Team members: owner can manage, members can see their own team
+CREATE POLICY "team_members_select" ON team_members
+  FOR SELECT USING (
+    professional_id::text = auth.uid()::text OR
+    EXISTS (
+      SELECT 1 FROM teams
+      WHERE id = team_members.team_id AND owner_id::text = auth.uid()::text
+    )
+  );
+
+CREATE POLICY "team_members_insert_owner" ON team_members
+  FOR INSERT WITH CHECK (
+    EXISTS (
+      SELECT 1 FROM teams
+      WHERE id = team_id AND owner_id::text = auth.uid()::text
+    ) OR professional_id::text = auth.uid()::text
+  );
+
+CREATE POLICY "team_members_update_own" ON team_members
+  FOR UPDATE USING (professional_id::text = auth.uid()::text);
+
+CREATE POLICY "team_members_delete_owner" ON team_members
+  FOR DELETE USING (
+    EXISTS (
+      SELECT 1 FROM teams
+      WHERE id = team_members.team_id AND owner_id::text = auth.uid()::text
+    )
+  );

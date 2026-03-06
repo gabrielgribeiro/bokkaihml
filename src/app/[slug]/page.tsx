@@ -2,6 +2,7 @@ import { createClient } from "@/lib/supabase/server";
 import { notFound } from "next/navigation";
 import { Metadata } from "next";
 import BookingWizard from "./BookingWizard";
+import TeamBookingPage from "./TeamBookingPage";
 
 interface Props {
   params: Promise<{ slug: string }>;
@@ -55,34 +56,85 @@ async function getProfessionalData(slug: string) {
   };
 }
 
-export async function generateMetadata({ params }: Props): Promise<Metadata> {
-  const { slug } = await params;
-  const data = await getProfessionalData(slug);
+async function getTeamData(slug: string) {
+  const supabase = await createClient();
 
-  if (!data) {
-    return { title: "Profissional não encontrado | Bokkai" };
-  }
+  const { data: team } = await supabase
+    .from("teams")
+    .select("id, name, slug, owner_id")
+    .eq("slug", slug)
+    .single();
+
+  if (!team) return null;
+
+  // Fetch accepted members with their professional info
+  const { data: members } = await supabase
+    .from("team_members")
+    .select(
+      "id, professional_id, role, professionals(id, name, business_name, slug, logo_url)"
+    )
+    .eq("team_id", team.id)
+    .not("accepted_at", "is", null);
 
   return {
-    title: `Agendar com ${data.professional.business_name} | Bokkai`,
-    description: `Agende online com ${data.professional.business_name}. ${data.professional.description ?? ""}`.trim(),
+    team,
+    members: (members ?? []).map((m) => ({
+      ...m,
+      professional: Array.isArray(m.professionals)
+        ? m.professionals[0]
+        : m.professionals,
+    })),
   };
+}
+
+export async function generateMetadata({ params }: Props): Promise<Metadata> {
+  const { slug } = await params;
+
+  const data = await getProfessionalData(slug);
+  if (data) {
+    return {
+      title: `Agendar com ${data.professional.business_name} | Bokkai`,
+      description: `Agende online com ${data.professional.business_name}. ${data.professional.description ?? ""}`.trim(),
+    };
+  }
+
+  const teamData = await getTeamData(slug);
+  if (teamData) {
+    return {
+      title: `Agendar com ${teamData.team.name} | Bokkai`,
+      description: `Agende online com ${teamData.team.name}.`,
+    };
+  }
+
+  return { title: "Profissional não encontrado | Bokkai" };
 }
 
 export default async function BookingPage({ params }: Props) {
   const { slug } = await params;
-  const data = await getProfessionalData(slug);
 
-  if (!data) {
-    notFound();
+  // Try professional first
+  const data = await getProfessionalData(slug);
+  if (data) {
+    return (
+      <BookingWizard
+        professional={data.professional}
+        services={data.services}
+        activeDaysOfWeek={data.activeDaysOfWeek}
+        blockedDates={data.blockedDates}
+      />
+    );
   }
 
-  return (
-    <BookingWizard
-      professional={data.professional}
-      services={data.services}
-      activeDaysOfWeek={data.activeDaysOfWeek}
-      blockedDates={data.blockedDates}
-    />
-  );
+  // Try team slug
+  const teamData = await getTeamData(slug);
+  if (teamData) {
+    return (
+      <TeamBookingPage
+        team={teamData.team}
+        members={teamData.members}
+      />
+    );
+  }
+
+  notFound();
 }

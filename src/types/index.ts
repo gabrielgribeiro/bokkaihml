@@ -65,3 +65,20 @@ export interface BlockedDate {
   date: string;
   reason?: string;
 }
+
+export interface Team {
+  id: string;
+  name: string;
+  slug: string;
+  owner_id: string;
+  created_at: string;
+}
+
+export interface TeamMember {
+  id: string;
+  team_id: string;
+  professional_id: string;
+  role: "owner" | "admin" | "member";
+  invited_at: string;
+  accepted_at?: string;
+}
