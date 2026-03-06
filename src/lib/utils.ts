@@ -23,5 +23,6 @@ export function formatDate(date: string): string {
 }
 
 export function formatTime(time: string): string {
+  if (!time || time.length < 5) return time ?? "";
   return time.slice(0, 5);
 }

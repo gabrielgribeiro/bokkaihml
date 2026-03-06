@@ -46,7 +46,7 @@ CREATE TABLE availability (
 -- Clients table
 CREATE TABLE clients (
   id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
-  email TEXT NOT NULL,
+  email TEXT UNIQUE NOT NULL,
   name TEXT NOT NULL,
   phone TEXT,
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
