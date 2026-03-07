@@ -1,6 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { toast } from "sonner";
+import { Users, UserPlus, Trash2, Mail, Zap } from "lucide-react";
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
@@ -30,45 +32,6 @@ interface TeamMember {
   professionals: Professional | Professional[] | null;
 }
 
-// ── Toast ─────────────────────────────────────────────────────────────────────
-
-type ToastType = "success" | "error";
-
-interface ToastMessage {
-  id: number;
-  message: string;
-  type: ToastType;
-}
-
-function Toast({
-  toasts,
-  dismiss,
-}: {
-  toasts: ToastMessage[];
-  dismiss: (id: number) => void;
-}) {
-  return (
-    <div className="fixed bottom-6 right-6 z-50 flex flex-col gap-2">
-      {toasts.map((t) => (
-        <div
-          key={t.id}
-          className={`flex items-center gap-3 rounded-lg px-4 py-3 text-sm font-medium text-white shadow-lg ${
-            t.type === "success" ? "bg-secondary" : "bg-red-500"
-          }`}
-        >
-          <span>{t.message}</span>
-          <button
-            onClick={() => dismiss(t.id)}
-            className="ml-2 opacity-70 hover:opacity-100"
-          >
-            ✕
-          </button>
-        </div>
-      ))}
-    </div>
-  );
-}
-
 // ── Role Badge ────────────────────────────────────────────────────────────────
 
 function RoleBadge({ role }: { role: "owner" | "admin" | "member" }) {
@@ -83,7 +46,7 @@ function RoleBadge({ role }: { role: "owner" | "admin" | "member" }) {
   const { label, className } = config[role];
   return (
     <span
-      className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium ${className}`}
+      className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-semibold ${className}`}
     >
       {label}
     </span>
@@ -132,16 +95,19 @@ function CreateTeamForm({ onCreated }: { onCreated: () => void }) {
   }
 
   return (
-    <div className="rounded-xl border bg-white p-8 shadow-sm max-w-md mx-auto mt-8">
-      <h2 className="text-xl font-semibold text-foreground mb-2">
+    <div className="rounded-2xl border border-gray-100 bg-white p-8 shadow-sm max-w-md mx-auto mt-8">
+      <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-primary/10 text-primary mb-4">
+        <Users className="h-5 w-5" />
+      </div>
+      <h2 className="font-heading text-xl font-semibold text-foreground mb-2">
         Criar Equipe
       </h2>
       <p className="text-sm text-gray-500 mb-6">
         Crie uma equipe para colaborar com outros profissionais.
       </p>
       <form onSubmit={handleSubmit} className="space-y-4">
-        <div>
-          <label className="block text-sm font-medium text-gray-700 mb-1">
+        <div className="flex flex-col gap-1">
+          <label className="text-sm font-medium text-foreground">
             Nome da equipe
           </label>
           <input
@@ -150,11 +116,11 @@ function CreateTeamForm({ onCreated }: { onCreated: () => void }) {
             value={name}
             onChange={(e) => handleNameChange(e.target.value)}
             placeholder="Ex.: Studio Silva"
-            className="w-full rounded-md border border-gray-300 px-3 py-2 text-sm focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary"
+            className="h-10 w-full rounded-xl border border-gray-300 px-3 text-sm focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/30"
           />
         </div>
-        <div>
-          <label className="block text-sm font-medium text-gray-700 mb-1">
+        <div className="flex flex-col gap-1">
+          <label className="text-sm font-medium text-foreground">
             Slug (identificador)
           </label>
           <input
@@ -164,9 +130,9 @@ function CreateTeamForm({ onCreated }: { onCreated: () => void }) {
             onChange={(e) => setSlug(e.target.value)}
             placeholder="studio-silva"
             pattern="^[a-z0-9-]+$"
-            className="w-full rounded-md border border-gray-300 px-3 py-2 text-sm focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary"
+            className="h-10 w-full rounded-xl border border-gray-300 px-3 text-sm focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/30"
           />
-          <p className="mt-1 text-xs text-gray-400">
+          <p className="text-xs text-gray-400">
             Apenas letras minúsculas, números e hífens.
           </p>
         </div>
@@ -176,9 +142,19 @@ function CreateTeamForm({ onCreated }: { onCreated: () => void }) {
         <button
           type="submit"
           disabled={loading}
-          className="w-full rounded-md bg-primary px-4 py-2.5 text-sm font-semibold text-white hover:bg-blue-800 disabled:opacity-50"
+          className="flex w-full items-center justify-center gap-2 rounded-xl bg-primary px-4 py-2.5 text-sm font-semibold text-white hover:bg-primary/90 disabled:opacity-50 transition-colors"
         >
-          {loading ? "Criando…" : "Criar Equipe"}
+          {loading ? (
+            <>
+              <svg className="h-4 w-4 animate-spin" viewBox="0 0 24 24" fill="none">
+                <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
+                <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
+              </svg>
+              Criando…
+            </>
+          ) : (
+            "Criar Equipe"
+          )}
         </button>
       </form>
     </div>
@@ -218,27 +194,30 @@ function InviteForm({ onInvited }: { onInvited: () => void }) {
 
   return (
     <form onSubmit={handleSubmit} className="flex flex-wrap items-end gap-3">
-      <div className="flex-1 min-w-[200px]">
-        <label className="block text-xs font-medium text-gray-500 mb-1">
+      <div className="flex-1 min-w-[200px] flex flex-col gap-1">
+        <label className="text-xs font-medium text-gray-500">
           E-mail do profissional
         </label>
-        <input
-          type="email"
-          required
-          value={email}
-          onChange={(e) => setEmail(e.target.value)}
-          placeholder="profissional@email.com"
-          className="w-full rounded-md border border-gray-300 px-3 py-2 text-sm focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary"
-        />
+        <div className="relative">
+          <div className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400">
+            <Mail className="h-4 w-4" />
+          </div>
+          <input
+            type="email"
+            required
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            placeholder="profissional@email.com"
+            className="h-10 w-full rounded-xl border border-gray-300 pl-10 pr-3 text-sm focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/30"
+          />
+        </div>
       </div>
-      <div>
-        <label className="block text-xs font-medium text-gray-500 mb-1">
-          Perfil
-        </label>
+      <div className="flex flex-col gap-1">
+        <label className="text-xs font-medium text-gray-500">Perfil</label>
         <select
           value={role}
           onChange={(e) => setRole(e.target.value as "admin" | "member")}
-          className="rounded-md border border-gray-300 px-3 py-2 text-sm focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary"
+          className="h-10 rounded-xl border border-gray-300 px-3 text-sm focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/30 bg-white"
         >
           <option value="member">Membro</option>
           <option value="admin">Admin</option>
@@ -247,9 +226,22 @@ function InviteForm({ onInvited }: { onInvited: () => void }) {
       <button
         type="submit"
         disabled={loading}
-        className="rounded-md bg-secondary px-4 py-2 text-sm font-semibold text-white hover:opacity-90 disabled:opacity-50"
+        className="flex h-10 items-center gap-2 rounded-xl bg-secondary px-4 text-sm font-semibold text-white hover:bg-secondary/90 disabled:opacity-50 transition-colors"
       >
-        {loading ? "Convidando…" : "Convidar"}
+        {loading ? (
+          <>
+            <svg className="h-4 w-4 animate-spin" viewBox="0 0 24 24" fill="none">
+              <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
+              <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
+            </svg>
+            Convidando…
+          </>
+        ) : (
+          <>
+            <UserPlus className="h-4 w-4" />
+            Convidar
+          </>
+        )}
       </button>
       {error && <p className="w-full text-sm text-red-600">{error}</p>}
     </form>
@@ -272,9 +264,9 @@ function MemberList({
   removingId: string | null;
 }) {
   return (
-    <div className="overflow-hidden rounded-xl border bg-white shadow-sm">
+    <div className="overflow-hidden rounded-2xl border border-gray-100 bg-white shadow-sm">
       <table className="w-full text-sm">
-        <thead className="border-b bg-gray-50 text-left text-xs font-semibold uppercase tracking-wide text-gray-500">
+        <thead className="border-b border-gray-100 bg-gray-50/50 text-left text-xs font-semibold uppercase tracking-wide text-gray-500">
           <tr>
             <th className="px-6 py-3">Nome</th>
             <th className="px-6 py-3">E-mail</th>
@@ -285,7 +277,7 @@ function MemberList({
             )}
           </tr>
         </thead>
-        <tbody className="divide-y">
+        <tbody className="divide-y divide-gray-50">
           {members.map((member) => {
             const professional = Array.isArray(member.professionals)
               ? member.professionals[0]
@@ -294,11 +286,18 @@ function MemberList({
             const accepted = !!member.accepted_at;
 
             return (
-              <tr key={member.id} className="hover:bg-gray-50">
-                <td className="px-6 py-4 font-medium text-foreground">
-                  {professional?.name ?? "—"}
+              <tr key={member.id} className="hover:bg-gray-50/50 transition-colors">
+                <td className="px-6 py-4">
+                  <div className="flex items-center gap-3">
+                    <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary text-xs font-bold">
+                      {(professional?.name ?? "?")[0].toUpperCase()}
+                    </div>
+                    <span className="font-medium text-foreground">
+                      {professional?.name ?? "—"}
+                    </span>
+                  </div>
                 </td>
-                <td className="px-6 py-4 text-gray-600">
+                <td className="px-6 py-4 text-gray-500">
                   {professional?.email ?? "—"}
                 </td>
                 <td className="px-6 py-4">
@@ -306,11 +305,11 @@ function MemberList({
                 </td>
                 <td className="px-6 py-4">
                   {accepted ? (
-                    <span className="inline-flex items-center rounded-full bg-green-100 px-2.5 py-0.5 text-xs font-medium text-green-800">
+                    <span className="inline-flex items-center rounded-full bg-emerald-100 px-2.5 py-0.5 text-xs font-semibold text-emerald-800">
                       Aceito
                     </span>
                   ) : (
-                    <span className="inline-flex items-center rounded-full bg-yellow-100 px-2.5 py-0.5 text-xs font-medium text-yellow-800">
+                    <span className="inline-flex items-center rounded-full bg-amber-100 px-2.5 py-0.5 text-xs font-semibold text-amber-800">
                       Pendente
                     </span>
                   )}
@@ -321,8 +320,9 @@ function MemberList({
                       <button
                         onClick={() => onRemove(member.id)}
                         disabled={removingId === member.id}
-                        className="rounded px-2 py-1 text-xs font-medium text-red-600 hover:bg-red-50 disabled:opacity-50"
+                        className="inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium text-red-600 hover:bg-red-50 disabled:opacity-50 transition-colors"
                       >
+                        <Trash2 className="h-3.5 w-3.5" />
                         {removingId === member.id ? "Removendo…" : "Remover"}
                       </button>
                     )}
@@ -345,20 +345,6 @@ export default function TeamPage() {
   const [currentUserId, setCurrentUserId] = useState<string>("");
   const [loading, setLoading] = useState(true);
   const [removingId, setRemovingId] = useState<string | null>(null);
-  const [toasts, setToasts] = useState<ToastMessage[]>([]);
-
-  function addToast(message: string, type: ToastType = "success") {
-    const id = Date.now();
-    setToasts((prev) => [...prev, { id, message, type }]);
-    setTimeout(
-      () => setToasts((prev) => prev.filter((t) => t.id !== id)),
-      4000
-    );
-  }
-
-  function dismissToast(id: number) {
-    setToasts((prev) => prev.filter((t) => t.id !== id));
-  }
 
   const fetchTeam = useCallback(async () => {
     setLoading(true);
@@ -393,10 +379,10 @@ export default function TeamPage() {
       });
       const json = await res.json();
       if (!res.ok) {
-        addToast(json.error ?? "Erro ao remover membro.", "error");
+        toast.error(json.error ?? "Erro ao remover membro.");
         return;
       }
-      addToast("Membro removido com sucesso.");
+      toast.success("Membro removido com sucesso.");
       await fetchTeam();
     } finally {
       setRemovingId(null);
@@ -405,16 +391,24 @@ export default function TeamPage() {
 
   if (loading) {
     return (
-      <div className="p-6 md:p-8">
-        <div className="text-gray-500">Carregando…</div>
+      <div className="p-6 md:p-8 max-w-4xl mx-auto">
+        <div className="mb-8">
+          <div className="h-8 w-32 rounded bg-gray-200 animate-pulse mb-2" />
+          <div className="h-4 w-64 rounded bg-gray-200 animate-pulse" />
+        </div>
+        <div className="space-y-2">
+          {[1, 2, 3].map((i) => (
+            <div key={i} className="h-16 w-full rounded-xl bg-gray-200 animate-pulse" />
+          ))}
+        </div>
       </div>
     );
   }
 
   return (
-    <div className="p-6 md:p-8">
-      <div className="mb-6">
-        <h1 className="text-2xl font-bold text-foreground">Equipe</h1>
+    <div className="p-6 md:p-8 max-w-4xl mx-auto">
+      <div className="mb-8">
+        <h1 className="font-heading text-2xl font-bold text-foreground">Equipe</h1>
         <p className="mt-1 text-sm text-gray-500">
           Gerencie sua equipe de profissionais.
         </p>
@@ -423,25 +417,29 @@ export default function TeamPage() {
       {!team ? (
         <CreateTeamForm
           onCreated={() => {
-            addToast("Equipe criada com sucesso!");
+            toast.success("Equipe criada com sucesso!");
             fetchTeam();
           }}
         />
       ) : (
         <div className="space-y-6">
           {/* Team header */}
-          <div className="rounded-xl border bg-white p-6 shadow-sm">
+          <div className="rounded-2xl border border-gray-100 bg-white p-6 shadow-sm">
             <div className="flex items-center justify-between flex-wrap gap-4">
-              <div>
-                <h2 className="text-xl font-semibold text-foreground">
-                  {team.name}
-                </h2>
-                <p className="text-sm text-gray-500 mt-0.5">
-                  Slug:{" "}
-                  <span className="font-mono text-secondary">/{team.slug}</span>
-                </p>
+              <div className="flex items-center gap-3">
+                <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary/10">
+                  <Zap className="h-5 w-5 text-primary" />
+                </div>
+                <div>
+                  <h2 className="font-heading text-lg font-semibold text-foreground">
+                    {team.name}
+                  </h2>
+                  <p className="text-sm text-gray-500">
+                    /{team.slug}
+                  </p>
+                </div>
               </div>
-              <span className="text-sm text-gray-400">
+              <span className="text-xs text-gray-400 bg-gray-50 px-3 py-1.5 rounded-lg">
                 Criada em{" "}
                 {new Date(team.created_at).toLocaleDateString("pt-BR", {
                   timeZone: "America/Sao_Paulo",
@@ -451,10 +449,15 @@ export default function TeamPage() {
           </div>
 
           {/* Members list */}
-          <div className="space-y-4">
-            <h3 className="text-base font-semibold text-foreground">
-              Membros ({members.length})
-            </h3>
+          <div className="space-y-3">
+            <div className="flex items-center gap-2">
+              <h3 className="font-heading text-base font-semibold text-foreground">
+                Membros
+              </h3>
+              <span className="rounded-full bg-gray-100 px-2 py-0.5 text-xs font-medium text-gray-600">
+                {members.length}
+              </span>
+            </div>
             <MemberList
               members={members}
               ownerId={team.owner_id}
@@ -470,13 +473,16 @@ export default function TeamPage() {
               m.professional_id === currentUserId &&
               ["owner", "admin"].includes(m.role)
           ) && (
-            <div className="rounded-xl border bg-white p-6 shadow-sm space-y-4">
-              <h3 className="text-base font-semibold text-foreground">
-                Convidar profissional
-              </h3>
+            <div className="rounded-2xl border border-gray-100 bg-white p-6 shadow-sm space-y-4">
+              <div className="flex items-center gap-2">
+                <UserPlus className="h-4 w-4 text-secondary" />
+                <h3 className="font-heading text-base font-semibold text-foreground">
+                  Convidar profissional
+                </h3>
+              </div>
               <InviteForm
                 onInvited={() => {
-                  addToast("Convite enviado com sucesso!");
+                  toast.success("Convite enviado com sucesso!");
                   fetchTeam();
                 }}
               />
@@ -484,8 +490,7 @@ export default function TeamPage() {
           )}
         </div>
       )}
-
-      <Toast toasts={toasts} dismiss={dismissToast} />
     </div>
   );
 }
+

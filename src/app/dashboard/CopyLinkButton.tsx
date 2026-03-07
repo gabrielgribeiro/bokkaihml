@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { Check, Copy } from "lucide-react";
 
 export default function CopyLinkButton({ url }: { url: string }) {
   const [copied, setCopied] = useState(false);
@@ -18,9 +19,19 @@ export default function CopyLinkButton({ url }: { url: string }) {
   return (
     <button
       onClick={handleCopy}
-      className="mt-2 rounded-md bg-secondary px-3 py-1.5 text-xs font-medium text-white hover:bg-teal-600 transition-colors"
+      className="flex items-center gap-1.5 rounded-lg bg-secondary/10 px-3 py-1.5 text-xs font-semibold text-secondary hover:bg-secondary/20 transition-colors"
     >
-      {copied ? "Copiado!" : "Copiar"}
+      {copied ? (
+        <>
+          <Check className="h-3 w-3" />
+          Copiado!
+        </>
+      ) : (
+        <>
+          <Copy className="h-3 w-3" />
+          Copiar link
+        </>
+      )}
     </button>
   );
 }
