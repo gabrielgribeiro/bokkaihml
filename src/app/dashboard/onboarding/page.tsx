@@ -107,6 +107,37 @@ function slugify(text: string): string {
     .replace(/-+/g, "-");
 }
 
+interface CepResult {
+  logradouro: string;
+  bairro: string;
+  localidade: string;
+  uf: string;
+}
+
+async function fetchAddressByCep(rawCep: string): Promise<CepResult | null> {
+  const cep = rawCep.replace(/\D/g, "");
+  if (cep.length !== 8) return null;
+  try {
+    const res = await fetch(`https://viacep.com.br/ws/${cep}/json/`);
+    const data = await res.json();
+    if (data.erro) return null;
+    return {
+      logradouro: data.logradouro ?? "",
+      bairro: data.bairro ?? "",
+      localidade: data.localidade ?? "",
+      uf: data.uf ?? "",
+    };
+  } catch {
+    return null;
+  }
+}
+
+function formatCep(value: string): string {
+  const digits = value.replace(/\D/g, "").slice(0, 8);
+  if (digits.length > 5) return `${digits.slice(0, 5)}-${digits.slice(5)}`;
+  return digits;
+}
+
 export default function OnboardingPage() {
   const router = useRouter();
   const [step, setStep] = useState<Step>(1);
@@ -119,7 +150,13 @@ export default function OnboardingPage() {
   const [slugAvailable, setSlugAvailable] = useState<boolean | null>(null);
   const [slugChecking, setSlugChecking] = useState(false);
   const [description, setDescription] = useState("");
-  const [address, setAddress] = useState("");
+  const [street, setStreet] = useState("");
+  const [addressNumber, setAddressNumber] = useState("");
+  const [neighborhood, setNeighborhood] = useState("");
+  const [city, setCity] = useState("");
+  const [addressState, setAddressState] = useState("");
+  const [cep, setCep] = useState("");
+  const [cepLoading, setCepLoading] = useState(false);
   const [phone, setPhone] = useState("");
 
   const [slotInterval, setSlotInterval] = useState<15 | 30 | 45 | 60>(30);
@@ -178,6 +215,23 @@ export default function OnboardingPage() {
 
   function handleSlugBlur() {
     if (slug) checkSlug(slug);
+  }
+
+  async function handleCepChange(value: string) {
+    const formatted = formatCep(value);
+    setCep(formatted);
+    const digits = formatted.replace(/\D/g, "");
+    if (digits.length === 8) {
+      setCepLoading(true);
+      const result = await fetchAddressByCep(digits);
+      if (result) {
+        setStreet(result.logradouro);
+        setNeighborhood(result.bairro);
+        setCity(result.localidade);
+        setAddressState(result.uf);
+      }
+      setCepLoading(false);
+    }
   }
 
   const checkTeamSlug = useCallback(async (value: string) => {
@@ -330,6 +384,13 @@ export default function OnboardingPage() {
     setError("");
 
     try {
+      const addressParts = [
+        street && addressNumber ? `${street}, ${addressNumber}` : street,
+        neighborhood,
+        city && addressState ? `${city} - ${addressState}` : city,
+      ].filter(Boolean);
+      const fullAddress = addressParts.length > 0 ? addressParts.join(", ") : null;
+
       const profRes = await fetch("/api/professionals", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -337,7 +398,7 @@ export default function OnboardingPage() {
           business_name: businessName,
           slug,
           description: description || null,
-          address: address || null,
+          address: fullAddress,
           phone: phone || null,
           slot_interval_minutes: slotInterval,
           cancellation_policy_minutes: cancellationMinutes,
@@ -565,13 +626,87 @@ export default function OnboardingPage() {
                   />
                 </div>
 
-                <Input
-                  label="Endereço (opcional)"
-                  type="text"
-                  value={address}
-                  onChange={(e) => setAddress(e.target.value)}
-                  placeholder="Rua, número, bairro, cidade"
-                />
+                <div>
+                  <label className="text-sm font-medium text-foreground">
+                    CEP{" "}
+                    <span className="text-gray-400 font-normal">(opcional)</span>
+                  </label>
+                  <div className="mt-1 flex gap-2 items-center">
+                    <input
+                      type="text"
+                      inputMode="numeric"
+                      value={cep}
+                      onChange={(e) => handleCepChange(e.target.value)}
+                      placeholder="00000-000"
+                      className="h-10 w-36 rounded-xl border border-gray-300 px-3 text-sm focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/30"
+                    />
+                    {cepLoading && (
+                      <span className="text-xs text-gray-400">Buscando...</span>
+                    )}
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-3 gap-3">
+                  <div className="col-span-2">
+                    <label className="text-sm font-medium text-foreground">
+                      Rua{" "}
+                      <span className="text-gray-400 font-normal">(opcional)</span>
+                    </label>
+                    <input
+                      type="text"
+                      value={street}
+                      onChange={(e) => setStreet(e.target.value)}
+                      placeholder="Rua / Avenida"
+                      className="mt-1 h-10 w-full rounded-xl border border-gray-300 px-3 text-sm focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/30"
+                    />
+                  </div>
+                  <div>
+                    <label className="text-sm font-medium text-foreground">
+                      Número
+                    </label>
+                    <input
+                      type="text"
+                      value={addressNumber}
+                      onChange={(e) => setAddressNumber(e.target.value)}
+                      placeholder="Nº"
+                      className="mt-1 h-10 w-full rounded-xl border border-gray-300 px-3 text-sm focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/30"
+                    />
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-3 gap-3">
+                  <div>
+                    <label className="text-sm font-medium text-foreground">Bairro</label>
+                    <input
+                      type="text"
+                      value={neighborhood}
+                      onChange={(e) => setNeighborhood(e.target.value)}
+                      placeholder="Bairro"
+                      className="mt-1 h-10 w-full rounded-xl border border-gray-300 px-3 text-sm focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/30"
+                    />
+                  </div>
+                  <div>
+                    <label className="text-sm font-medium text-foreground">Cidade</label>
+                    <input
+                      type="text"
+                      value={city}
+                      onChange={(e) => setCity(e.target.value)}
+                      placeholder="Cidade"
+                      className="mt-1 h-10 w-full rounded-xl border border-gray-300 px-3 text-sm focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/30"
+                    />
+                  </div>
+                  <div>
+                    <label className="text-sm font-medium text-foreground">Estado</label>
+                    <input
+                      type="text"
+                      value={addressState}
+                      onChange={(e) => setAddressState(e.target.value)}
+                      placeholder="UF"
+                      maxLength={2}
+                      className="mt-1 h-10 w-full rounded-xl border border-gray-300 px-3 text-sm focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/30 uppercase"
+                    />
+                  </div>
+                </div>
 
                 <Input
                   label="Telefone / WhatsApp (opcional)"

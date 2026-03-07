@@ -309,14 +309,22 @@ export default function ServicesPage() {
   const fetchServices = useCallback(async () => {
     setLoading(true);
     try {
+      // Fetch professional ID if not yet known
+      if (!professionalId) {
+        const profRes = await fetch("/api/professionals");
+        if (profRes.ok) {
+          const profJson = await profRes.json();
+          if (profJson.professional) {
+            setProfessionalId(profJson.professional.id);
+          }
+        }
+      }
+
       const res = await fetch("/api/services");
       const json = await res.json();
       if (res.ok) {
         const list: Service[] = json.services ?? [];
         setServices(list);
-        if (list.length > 0 && !professionalId) {
-          setProfessionalId(list[0].professional_id);
-        }
       }
     } finally {
       setLoading(false);
@@ -427,7 +435,7 @@ export default function ServicesPage() {
         </button>
       </div>
 
-      <div className="rounded-2xl border border-gray-100 bg-white shadow-sm overflow-hidden">
+      <div className="rounded-2xl border border-gray-100 bg-white shadow-sm">
         {loading ? (
           <div className="space-y-0">
             {[1, 2, 3].map((i) => (
@@ -456,86 +464,160 @@ export default function ServicesPage() {
             </button>
           </div>
         ) : (
-          <table className="w-full text-sm">
-            <thead className="border-b border-gray-100 bg-gray-50/50 text-left text-xs font-semibold uppercase tracking-wide text-gray-500">
-              <tr>
-                <th className="px-6 py-3">Serviço</th>
-                <th className="px-6 py-3 hidden md:table-cell">Categoria</th>
-                <th className="px-6 py-3">Duração</th>
-                <th className="px-6 py-3">Preço</th>
-                <th className="px-6 py-3">Status</th>
-                <th className="px-6 py-3 text-right">Ações</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-gray-50">
-              {services.map((service) => (
-                <tr key={service.id} className="hover:bg-gray-50/50 transition-colors">
-                  <td className="px-6 py-4">
-                    <div className="flex items-center gap-3">
-                      {service.image_url ? (
-                        <div className="relative h-10 w-10 rounded-xl overflow-hidden flex-shrink-0">
-                          <Image
-                            src={service.image_url}
-                            alt={service.name}
-                            fill
-                            className="object-cover"
-                            sizes="40px"
+          <>
+            {/* Desktop table */}
+            <div className="hidden md:block overflow-x-auto">
+              <table className="w-full text-sm">
+                <thead className="border-b border-gray-100 bg-gray-50/50 text-left text-xs font-semibold uppercase tracking-wide text-gray-500">
+                  <tr>
+                    <th className="px-6 py-3">Serviço</th>
+                    <th className="px-6 py-3">Categoria</th>
+                    <th className="px-6 py-3">Duração</th>
+                    <th className="px-6 py-3">Preço</th>
+                    <th className="px-6 py-3">Status</th>
+                    <th className="px-6 py-3 text-right">Ações</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-gray-50">
+                  {services.map((service) => (
+                    <tr key={service.id} className="hover:bg-gray-50/50 transition-colors">
+                      <td className="px-6 py-4">
+                        <div className="flex items-center gap-3">
+                          {service.image_url ? (
+                            <div className="relative h-10 w-10 rounded-xl overflow-hidden flex-shrink-0">
+                              <Image
+                                src={service.image_url}
+                                alt={service.name}
+                                fill
+                                className="object-cover"
+                                sizes="40px"
+                              />
+                            </div>
+                          ) : (
+                            <div className="h-10 w-10 rounded-xl bg-gray-100 flex items-center justify-center text-gray-400 flex-shrink-0">
+                              <Scissors className="h-4 w-4" />
+                            </div>
+                          )}
+                          <div>
+                            <p className="font-medium text-foreground">{service.name}</p>
+                            {service.description && (
+                              <p className="text-xs text-gray-400 line-clamp-1 max-w-xs">{service.description}</p>
+                            )}
+                          </div>
+                        </div>
+                      </td>
+                      <td className="px-6 py-4">
+                        <span className="inline-flex items-center rounded-full bg-blue-50 px-2.5 py-0.5 text-xs font-medium text-blue-700">
+                          {CATEGORY_LABELS[service.category ?? "geral"] ?? service.category ?? "Geral"}
+                        </span>
+                      </td>
+                      <td className="px-6 py-4 text-gray-500">{service.duration_minutes} min</td>
+                      <td className="px-6 py-4 font-medium text-foreground">{formatCurrency(service.price_cents)}</td>
+                      <td className="px-6 py-4">
+                        <div className="flex items-center gap-3">
+                          <span className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-semibold ${
+                            service.active ? "bg-emerald-100 text-emerald-800" : "bg-gray-100 text-gray-600"
+                          }`}>
+                            {service.active ? "Ativo" : "Inativo"}
+                          </span>
+                          <Switch
+                            checked={service.active}
+                            onChange={() => handleToggle(service)}
+                            disabled={togglingId === service.id}
                           />
                         </div>
-                      ) : (
-                        <div className="h-10 w-10 rounded-xl bg-gray-100 flex items-center justify-center text-gray-400 flex-shrink-0">
-                          <Scissors className="h-4 w-4" />
+                      </td>
+                      <td className="px-6 py-4 text-right">
+                        <button
+                          onClick={() => handleEditService(service)}
+                          className="inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium text-primary hover:bg-primary/10 transition-colors mr-1"
+                        >
+                          <Pencil className="h-3.5 w-3.5" />
+                          Editar
+                        </button>
+                        <button
+                          onClick={() => setDeletingService(service)}
+                          className="inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium text-red-600 hover:bg-red-50 transition-colors"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                          Excluir
+                        </button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+
+            {/* Mobile cards */}
+            <ul className="divide-y divide-gray-50 md:hidden">
+              {services.map((service) => (
+                <li key={service.id} className="p-4">
+                  <div className="flex items-start gap-3">
+                    {service.image_url ? (
+                      <div className="relative h-12 w-12 rounded-xl overflow-hidden flex-shrink-0">
+                        <Image
+                          src={service.image_url}
+                          alt={service.name}
+                          fill
+                          className="object-cover"
+                          sizes="48px"
+                        />
+                      </div>
+                    ) : (
+                      <div className="h-12 w-12 rounded-xl bg-gray-100 flex items-center justify-center text-gray-400 flex-shrink-0">
+                        <Scissors className="h-5 w-5" />
+                      </div>
+                    )}
+                    <div className="flex-1 min-w-0">
+                      <div className="flex items-start justify-between gap-2">
+                        <div>
+                          <p className="font-medium text-foreground">{service.name}</p>
+                          <p className="text-xs text-gray-400 mt-0.5">
+                            {CATEGORY_LABELS[service.category ?? "geral"] ?? "Geral"} · {service.duration_minutes} min
+                          </p>
                         </div>
+                        <p className="font-semibold text-foreground text-sm shrink-0">
+                          {formatCurrency(service.price_cents)}
+                        </p>
+                      </div>
+                      {service.description && (
+                        <p className="text-xs text-gray-400 line-clamp-1 mt-1">{service.description}</p>
                       )}
-                      <div>
-                        <p className="font-medium text-foreground">{service.name}</p>
-                        {service.description && (
-                          <p className="text-xs text-gray-400 line-clamp-1 max-w-xs">{service.description}</p>
-                        )}
+                      <div className="flex items-center justify-between mt-3">
+                        <div className="flex items-center gap-2">
+                          <span className={`inline-flex items-center rounded-full px-2 py-0.5 text-[10px] font-semibold ${
+                            service.active ? "bg-emerald-100 text-emerald-800" : "bg-gray-100 text-gray-600"
+                          }`}>
+                            {service.active ? "Ativo" : "Inativo"}
+                          </span>
+                          <Switch
+                            checked={service.active}
+                            onChange={() => handleToggle(service)}
+                            disabled={togglingId === service.id}
+                          />
+                        </div>
+                        <div className="flex gap-1">
+                          <button
+                            onClick={() => handleEditService(service)}
+                            className="rounded-lg p-2 text-primary hover:bg-primary/10 transition-colors"
+                          >
+                            <Pencil className="h-4 w-4" />
+                          </button>
+                          <button
+                            onClick={() => setDeletingService(service)}
+                            className="rounded-lg p-2 text-red-600 hover:bg-red-50 transition-colors"
+                          >
+                            <Trash2 className="h-4 w-4" />
+                          </button>
+                        </div>
                       </div>
                     </div>
-                  </td>
-                  <td className="px-6 py-4 hidden md:table-cell">
-                    <span className="inline-flex items-center rounded-full bg-blue-50 px-2.5 py-0.5 text-xs font-medium text-blue-700">
-                      {CATEGORY_LABELS[service.category ?? "geral"] ?? service.category ?? "Geral"}
-                    </span>
-                  </td>
-                  <td className="px-6 py-4 text-gray-500">{service.duration_minutes} min</td>
-                  <td className="px-6 py-4 font-medium text-foreground">{formatCurrency(service.price_cents)}</td>
-                  <td className="px-6 py-4">
-                    <div className="flex items-center gap-3">
-                      <span className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-semibold ${
-                        service.active ? "bg-emerald-100 text-emerald-800" : "bg-gray-100 text-gray-600"
-                      }`}>
-                        {service.active ? "Ativo" : "Inativo"}
-                      </span>
-                      <Switch
-                        checked={service.active}
-                        onChange={() => handleToggle(service)}
-                        disabled={togglingId === service.id}
-                      />
-                    </div>
-                  </td>
-                  <td className="px-6 py-4 text-right">
-                    <button
-                      onClick={() => handleEditService(service)}
-                      className="inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium text-primary hover:bg-primary/10 transition-colors mr-1"
-                    >
-                      <Pencil className="h-3.5 w-3.5" />
-                      Editar
-                    </button>
-                    <button
-                      onClick={() => setDeletingService(service)}
-                      className="inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium text-red-600 hover:bg-red-50 transition-colors"
-                    >
-                      <Trash2 className="h-3.5 w-3.5" />
-                      Excluir
-                    </button>
-                  </td>
-                </tr>
+                  </div>
+                </li>
               ))}
-            </tbody>
-          </table>
+            </ul>
+          </>
         )}
       </div>
 

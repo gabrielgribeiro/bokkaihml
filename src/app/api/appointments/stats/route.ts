@@ -37,6 +37,7 @@ export async function GET() {
       { count: thisWeek },
       { count: thisMonth },
       { data: monthAppointments },
+      { count: pendingCount },
     ] = await Promise.all([
       supabase
         .from("appointments")
@@ -65,6 +66,11 @@ export async function GET() {
         .gte("date", monthStartStr)
         .lte("date", monthEndStr)
         .in("status", ["confirmed", "completed"]),
+      supabase
+        .from("appointments")
+        .select("id", { count: "exact", head: true })
+        .eq("professional_id", user.id)
+        .eq("status", "pending"),
     ]);
 
     const revenueMonth = (monthAppointments ?? []).reduce((sum, appt) => {
@@ -79,6 +85,7 @@ export async function GET() {
       this_week: thisWeek ?? 0,
       this_month: thisMonth ?? 0,
       revenue_month: revenueMonth,
+      pending: pendingCount ?? 0,
     });
   } catch {
     return NextResponse.json(

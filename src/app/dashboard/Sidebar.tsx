@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import {
   LayoutDashboard,
   Scissors,
@@ -36,6 +36,16 @@ export default function Sidebar() {
   const pathname = usePathname();
   const router = useRouter();
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [pendingCount, setPendingCount] = useState(0);
+
+  useEffect(() => {
+    fetch("/api/appointments/stats")
+      .then((r) => r.json())
+      .then((data) => {
+        if (data.pending != null) setPendingCount(data.pending);
+      })
+      .catch(() => {});
+  }, [pathname]);
 
   async function handleLogout() {
     const supabase = createClient();
@@ -82,9 +92,13 @@ export default function Sidebar() {
                 className={cn("h-4 w-4 shrink-0", active ? "text-secondary" : "")}
               />
               {item.label}
-              {active && (
+              {item.href === "/dashboard/appointments" && pendingCount > 0 ? (
+                <span className="ml-auto flex h-5 min-w-[20px] items-center justify-center rounded-full bg-red-500 px-1.5 text-[10px] font-bold text-white">
+                  {pendingCount}
+                </span>
+              ) : active ? (
                 <span className="ml-auto h-1.5 w-1.5 rounded-full bg-secondary" />
-              )}
+              ) : null}
             </Link>
           );
         })}

@@ -75,7 +75,21 @@ export default function RegisterPage() {
       return;
     }
 
-    router.push("/dashboard/onboarding");
+    // Send verification code via Resend
+    try {
+      await fetch("/api/auth/send-verification", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email: form.email }),
+      });
+    } catch {
+      // If verification email fails, still proceed — user can resend later
+    }
+
+    // Store email for verify page (session may not exist yet)
+    sessionStorage.setItem("verify_email", form.email);
+
+    router.push("/verify");
     router.refresh();
   }
 

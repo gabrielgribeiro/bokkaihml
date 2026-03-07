@@ -9,6 +9,7 @@ export async function middleware(request: NextRequest) {
   const isDashboardRoute = pathname.startsWith("/dashboard");
   const isOnboardingRoute = pathname === "/dashboard/onboarding";
   const isAuthRoute = pathname === "/login" || pathname === "/register";
+  const isVerifyRoute = pathname === "/verify";
 
   // Client auth routes (public)
   const isClientAuthRoute =
@@ -113,6 +114,18 @@ export async function middleware(request: NextRequest) {
 
   // Authenticated users should not see auth pages
   if (isAuthRoute && user) {
+    const dashboardUrl = new URL("/dashboard", request.url);
+    return NextResponse.redirect(dashboardUrl);
+  }
+
+  // Redirect unverified users to /verify (except when already there or on auth routes)
+  if (isDashboardRoute && user && !user.app_metadata?.custom_email_verified && !isVerifyRoute) {
+    const verifyUrl = new URL("/verify", request.url);
+    return NextResponse.redirect(verifyUrl);
+  }
+
+  // Verified users on /verify page → redirect to dashboard
+  if (isVerifyRoute && user?.app_metadata?.custom_email_verified) {
     const dashboardUrl = new URL("/dashboard", request.url);
     return NextResponse.redirect(dashboardUrl);
   }

@@ -37,11 +37,11 @@ export async function PATCH(
       );
     }
 
-    if (appointment.status !== "confirmed") {
+    if (appointment.status !== "confirmed" && appointment.status !== "pending") {
       return NextResponse.json(
         {
           error:
-            "Apenas agendamentos confirmados podem ser cancelados.",
+            "Apenas agendamentos pendentes ou confirmados podem ser cancelados.",
         },
         { status: 400 }
       );

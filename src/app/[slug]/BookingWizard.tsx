@@ -5,7 +5,6 @@ import Link from "next/link";
 import Image from "next/image";
 import { formatCurrency } from "@/lib/utils";
 import { BUSINESS_TYPES, TIMEZONE, MAX_BOOKING_MONTHS_AHEAD } from "@/lib/constants";
-import { generateBookingConfirmationLink } from "@/lib/whatsapp";
 import { createClient as createSupabaseClient } from "@/lib/supabase/client";
 import { Star, User, ChevronDown } from "lucide-react";
 
@@ -393,14 +392,14 @@ function BookingConfirmation({
   return (
     <div className="space-y-6 text-center">
       <div>
-        <div className="mx-auto mb-4 flex h-20 w-20 items-center justify-center rounded-full bg-secondary/10 text-4xl">
-          ✅
+        <div className="mx-auto mb-4 flex h-20 w-20 items-center justify-center rounded-full bg-amber-50 text-4xl">
+          ⏳
         </div>
         <h2 className="text-2xl font-bold text-foreground">
-          Agendamento confirmado!
+          Agendamento solicitado!
         </h2>
         <p className="mt-2 text-gray-500">
-          Olá, {clientName}! Seu agendamento foi realizado com sucesso.
+          Olá, {clientName}! Seu agendamento foi enviado e está aguardando a confirmação do profissional.
         </p>
       </div>
 
@@ -435,7 +434,7 @@ function BookingConfirmation({
       </div>
 
       <p className="text-sm text-gray-500">
-        Você receberá um e-mail de confirmação em breve.
+        Você receberá um e-mail de confirmação quando o profissional aprovar o agendamento.
       </p>
 
       {cancellationPolicyMinutes > 0 && (
@@ -449,24 +448,7 @@ function BookingConfirmation({
         </div>
       )}
 
-      {professional.phone && (
-        <a
-          href={generateBookingConfirmationLink({
-            professionalPhone: professional.phone,
-            clientName,
-            serviceName: service.name,
-            date: formatDatePT(date),
-            time,
-            businessName: professional.business_name,
-          })}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="flex w-full items-center justify-center gap-2 rounded-xl py-3 font-semibold text-white transition-opacity hover:opacity-90"
-          style={{ backgroundColor: "#25D366" }}
-        >
-          💬 Confirmar via WhatsApp
-        </a>
-      )}
+
 
       <button
         onClick={onReset}

@@ -8,7 +8,7 @@ import { generateAppointmentReminderLink } from "@/lib/whatsapp";
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
-type AppointmentStatus = "confirmed" | "completed" | "cancelled";
+type AppointmentStatus = "pending" | "confirmed" | "completed" | "cancelled";
 
 interface AppointmentService {
   id: string;
@@ -26,6 +26,7 @@ interface AppointmentClient {
 
 interface AppointmentItem {
   id: string;
+  professional_id: string;
   date: string;
   start_time: string;
   end_time: string;
@@ -45,6 +46,7 @@ interface Stats {
   this_week: number;
   this_month: number;
   revenue_month: number;
+  pending: number;
 }
 
 interface ServiceOption {
@@ -59,6 +61,10 @@ function StatusBadge({ status }: { status: AppointmentStatus }) {
     AppointmentStatus,
     { label: string; className: string }
   > = {
+    pending: {
+      label: "Pendente",
+      className: "bg-amber-100 text-amber-800",
+    },
     confirmed: {
       label: "Confirmado",
       className: "bg-green-100 text-green-800",
@@ -80,6 +86,12 @@ function StatusBadge({ status }: { status: AppointmentStatus }) {
 
 function StatsCards({ stats }: { stats: Stats | null }) {
   const items = [
+    {
+      label: "Pendentes",
+      value: stats?.pending ?? "—",
+      suffix: "aguardando",
+      iconColor: "bg-amber-50 text-amber-600",
+    },
     {
       label: "Hoje",
       value: stats?.today ?? "—",
@@ -107,7 +119,7 @@ function StatsCards({ stats }: { stats: Stats | null }) {
   ];
 
   return (
-    <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+    <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-5">
       {items.map((item) => (
         <div
           key={item.label}
@@ -136,9 +148,10 @@ function StatsCards({ stats }: { stats: Stats | null }) {
 
 // ── Filters ───────────────────────────────────────────────────────────────────
 
-type StatusTab = "upcoming" | "completed" | "cancelled" | "all";
+type StatusTab = "pending" | "upcoming" | "completed" | "cancelled" | "all";
 
 const STATUS_TABS: { value: StatusTab; label: string }[] = [
+  { value: "pending", label: "Pendentes" },
   { value: "upcoming", label: "Próximos" },
   { value: "completed", label: "Concluídos" },
   { value: "cancelled", label: "Cancelados" },
@@ -256,6 +269,9 @@ function AppointmentTable({
   onView,
   onComplete,
   onCancel,
+  onConfirm,
+  onReschedule,
+  onUnavailable,
   slug,
   businessName,
 }: {
@@ -264,6 +280,9 @@ function AppointmentTable({
   onView: (a: AppointmentItem) => void;
   onComplete: (a: AppointmentItem) => void;
   onCancel: (a: AppointmentItem) => void;
+  onConfirm: (a: AppointmentItem) => void;
+  onReschedule: (a: AppointmentItem) => void;
+  onUnavailable: (a: AppointmentItem) => void;
   slug: string;
   businessName: string;
 }) {
@@ -324,6 +343,7 @@ function AppointmentTable({
                 : appt.clients;
               const isFuture = appt.date >= today;
               const canAct = appt.status === "confirmed";
+              const isPending = appt.status === "pending";
 
               return (
                 <tr key={appt.id} className="hover:bg-gray-50">
@@ -371,14 +391,39 @@ function AppointmentTable({
                         📱 WhatsApp
                       </a>
                     )}
-                    {canAct && (
+                    {isPending && (
                       <>
                         <button
-                          onClick={() => onComplete(appt)}
-                          className="mr-1 rounded px-2 py-1 text-xs font-medium text-blue-600 hover:bg-blue-50"
+                          onClick={() => onConfirm(appt)}
+                          className="mr-1 rounded px-2 py-1 text-xs font-medium text-green-600 hover:bg-green-50"
                         >
-                          Concluir
+                          Aprovar
                         </button>
+                        <button
+                          onClick={() => onReschedule(appt)}
+                          className="mr-1 rounded px-2 py-1 text-xs font-medium text-amber-600 hover:bg-amber-50"
+                        >
+                          Reagendar
+                        </button>
+                        <button
+                          onClick={() => onUnavailable(appt)}
+                          className="rounded px-2 py-1 text-xs font-medium text-red-600 hover:bg-red-50"
+                        >
+                          Indisponível
+                        </button>
+                      </>
+                    )}
+                    {canAct && (
+                      <>
+                        <label className="mr-1 inline-flex cursor-pointer items-center gap-1.5 rounded px-2 py-1 text-xs font-medium text-blue-600 hover:bg-blue-50">
+                          <input
+                            type="checkbox"
+                            className="sr-only peer"
+                            onChange={() => onComplete(appt)}
+                          />
+                          <span className="relative h-4 w-7 rounded-full bg-gray-300 peer-checked:bg-blue-600 transition-colors after:absolute after:top-0.5 after:left-0.5 after:h-3 after:w-3 after:rounded-full after:bg-white after:transition-all peer-checked:after:translate-x-3" />
+                          Compareceu
+                        </label>
                         {isFuture && (
                           <button
                             onClick={() => onCancel(appt)}
@@ -408,6 +453,7 @@ function AppointmentTable({
             : appt.clients;
           const isFuture = appt.date >= today;
           const canAct = appt.status === "confirmed";
+          const isPending = appt.status === "pending";
 
           return (
             <li key={appt.id} className="p-4">
@@ -455,14 +501,39 @@ function AppointmentTable({
                     📱 WhatsApp
                   </a>
                 )}
-                {canAct && (
+                {isPending && (
                   <>
                     <button
-                      onClick={() => onComplete(appt)}
-                      className="rounded border border-blue-200 px-3 py-1 text-xs font-medium text-blue-600 hover:bg-blue-50"
+                      onClick={() => onConfirm(appt)}
+                      className="rounded border border-green-200 px-3 py-1 text-xs font-medium text-green-600 hover:bg-green-50"
                     >
-                      Concluir
+                      Aprovar
                     </button>
+                    <button
+                      onClick={() => onReschedule(appt)}
+                      className="rounded border border-amber-200 px-3 py-1 text-xs font-medium text-amber-600 hover:bg-amber-50"
+                    >
+                      Reagendar
+                    </button>
+                    <button
+                      onClick={() => onUnavailable(appt)}
+                      className="rounded border border-red-200 px-3 py-1 text-xs font-medium text-red-600 hover:bg-red-50"
+                    >
+                      Indisponível
+                    </button>
+                  </>
+                )}
+                {canAct && (
+                  <>
+                    <label className="inline-flex cursor-pointer items-center gap-1.5 rounded border border-blue-200 px-3 py-1 text-xs font-medium text-blue-600 hover:bg-blue-50">
+                      <input
+                        type="checkbox"
+                        className="sr-only peer"
+                        onChange={() => onComplete(appt)}
+                      />
+                      <span className="relative h-4 w-7 rounded-full bg-gray-300 peer-checked:bg-blue-600 transition-colors after:absolute after:top-0.5 after:left-0.5 after:h-3 after:w-3 after:rounded-full after:bg-white after:transition-all peer-checked:after:translate-x-3" />
+                      Compareceu
+                    </label>
                     {isFuture && (
                       <button
                         onClick={() => onCancel(appt)}
@@ -672,6 +743,154 @@ function AppointmentDetailModal({
   );
 }
 
+// ── Reschedule Modal ──────────────────────────────────────────────────────────
+
+function RescheduleModal({
+  appointment,
+  onConfirm,
+  onClose,
+  loading,
+}: {
+  appointment: AppointmentItem;
+  onConfirm: (date: string, startTime: string) => void;
+  onClose: () => void;
+  loading: boolean;
+}) {
+  const [selectedDate, setSelectedDate] = useState("");
+  const [selectedTime, setSelectedTime] = useState("");
+  const [slots, setSlots] = useState<{ time: string; available: boolean }[]>([]);
+  const [loadingSlots, setLoadingSlots] = useState(false);
+
+  const service = Array.isArray(appointment.services)
+    ? appointment.services[0]
+    : appointment.services;
+  const client = Array.isArray(appointment.clients)
+    ? appointment.clients[0]
+    : appointment.clients;
+
+  const today = new Date().toLocaleDateString("en-CA", {
+    timeZone: "America/Sao_Paulo",
+  });
+
+  useEffect(() => {
+    if (!selectedDate || !service) return;
+    let cancelled = false;
+    setLoadingSlots(true);
+    setSelectedTime("");
+
+    const params = new URLSearchParams({
+      professional_id: appointment.professional_id ?? "",
+      service_id: appointment.service_id,
+      date: selectedDate,
+    });
+
+    fetch(`/api/slots?${params}`)
+      .then((r) => r.json())
+      .then((data) => {
+        if (!cancelled) {
+          setSlots(data.slots ?? []);
+        }
+      })
+      .finally(() => {
+        if (!cancelled) setLoadingSlots(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [selectedDate, service, appointment.professional_id, appointment.service_id]);
+
+  return (
+    <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/50 p-4">
+      <div className="w-full max-w-md rounded-xl bg-white shadow-xl">
+        <div className="border-b px-6 py-4">
+          <h2 className="text-lg font-semibold text-foreground">
+            Reagendar Agendamento
+          </h2>
+          <p className="mt-1 text-sm text-gray-600">
+            Reagendar agendamento de{" "}
+            <span className="font-medium">{client?.name ?? "cliente"}</span>
+            {service && (
+              <>
+                {" "}— {service.name}
+              </>
+            )}
+          </p>
+          <p className="mt-1 text-xs text-gray-400">
+            Atual: {formatAppointmentDate(appointment.date)} às{" "}
+            {appointment.start_time.slice(0, 5)}
+          </p>
+        </div>
+
+        <div className="px-6 py-4 space-y-4">
+          <div>
+            <label className="block text-sm font-medium text-gray-700 mb-1">
+              Nova data
+            </label>
+            <input
+              type="date"
+              min={today}
+              value={selectedDate}
+              onChange={(e) => setSelectedDate(e.target.value)}
+              className="w-full rounded-md border border-gray-300 px-3 py-2 text-sm focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary"
+            />
+          </div>
+
+          {selectedDate && (
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-2">
+                Horário disponível
+              </label>
+              {loadingSlots ? (
+                <p className="text-sm text-gray-400">Carregando horários…</p>
+              ) : slots.length === 0 ? (
+                <p className="text-sm text-gray-500">
+                  Nenhum horário disponível nesta data.
+                </p>
+              ) : (
+                <div className="grid grid-cols-4 gap-2 max-h-48 overflow-y-auto">
+                  {slots
+                    .filter((s) => s.available)
+                    .map((slot) => (
+                      <button
+                        key={slot.time}
+                        onClick={() => setSelectedTime(slot.time)}
+                        className={`rounded-lg border px-3 py-2 text-sm font-medium transition-colors ${
+                          selectedTime === slot.time
+                            ? "border-primary bg-primary text-white"
+                            : "border-gray-200 text-gray-700 hover:border-primary hover:bg-primary/5"
+                        }`}
+                      >
+                        {slot.time}
+                      </button>
+                    ))}
+                </div>
+              )}
+            </div>
+          )}
+        </div>
+
+        <div className="flex justify-end gap-3 border-t px-6 py-4">
+          <button
+            onClick={onClose}
+            disabled={loading}
+            className="rounded-md border border-gray-300 px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 disabled:opacity-50"
+          >
+            Cancelar
+          </button>
+          <button
+            onClick={() => onConfirm(selectedDate, selectedTime)}
+            disabled={loading || !selectedDate || !selectedTime}
+            className="rounded-md bg-primary px-4 py-2 text-sm font-medium text-white hover:bg-primary/90 disabled:opacity-50"
+          >
+            {loading ? "Reagendando…" : "Confirmar reagendamento"}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 // ── Cancel Dialog ─────────────────────────────────────────────────────────────
 
 function CancelDialog({
@@ -740,7 +959,7 @@ function CancelDialog({
 // ── Main Page ─────────────────────────────────────────────────────────────────
 
 const DEFAULT_FILTERS: Filters = {
-  status: "upcoming",
+  status: "pending",
   date_from: "",
   date_to: "",
   service_id: "",
@@ -760,6 +979,8 @@ export default function AppointmentsPage() {
   const [viewingAppointment, setViewingAppointment] =
     useState<AppointmentItem | null>(null);
   const [cancelingAppointment, setCancelingAppointment] =
+    useState<AppointmentItem | null>(null);
+  const [reschedulingAppointment, setReschedulingAppointment] =
     useState<AppointmentItem | null>(null);
   const [actionLoading, setActionLoading] = useState(false);
 
@@ -832,6 +1053,29 @@ export default function AppointmentsPage() {
     setOffset(0); // reset to first page on filter change
   }
 
+  async function handleConfirm(appt: AppointmentItem) {
+    setActionLoading(true);
+    try {
+      const res = await fetch(`/api/appointments/${appt.id}/confirm`, {
+        method: "PATCH",
+      });
+      const json = await res.json();
+      if (!res.ok) {
+        toast.error(json.error ?? "Erro ao confirmar agendamento.");
+        return;
+      }
+      toast.success("Agendamento confirmado!");
+      await fetchAppointments(filters, offset);
+      fetch("/api/appointments/stats")
+        .then((r) => r.json())
+        .then((s) => {
+          if (s.today != null) setStats(s);
+        });
+    } finally {
+      setActionLoading(false);
+    }
+  }
+
   async function handleComplete(appt: AppointmentItem) {
     setActionLoading(true);
     try {
@@ -886,6 +1130,61 @@ export default function AppointmentsPage() {
     }
   }
 
+  async function handleReschedule(date: string, startTime: string) {
+    if (!reschedulingAppointment) return;
+    setActionLoading(true);
+    try {
+      const res = await fetch(
+        `/api/appointments/${reschedulingAppointment.id}/reschedule`,
+        {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ date, start_time: startTime }),
+        }
+      );
+      const json = await res.json();
+      if (!res.ok) {
+        toast.error(json.error ?? "Erro ao reagendar.");
+        return;
+      }
+      setReschedulingAppointment(null);
+      toast.success("Agendamento reagendado e confirmado!");
+      await fetchAppointments(filters, offset);
+      fetch("/api/appointments/stats")
+        .then((r) => r.json())
+        .then((s) => {
+          if (s.today != null) setStats(s);
+        });
+    } finally {
+      setActionLoading(false);
+    }
+  }
+
+  async function handleUnavailable(appt: AppointmentItem) {
+    setActionLoading(true);
+    try {
+      const res = await fetch(`/api/appointments/${appt.id}/cancel`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ reason: "Horário indisponível" }),
+      });
+      const json = await res.json();
+      if (!res.ok) {
+        toast.error(json.error ?? "Erro ao marcar como indisponível.");
+        return;
+      }
+      toast.success("Agendamento marcado como indisponível.");
+      await fetchAppointments(filters, offset);
+      fetch("/api/appointments/stats")
+        .then((r) => r.json())
+        .then((s) => {
+          if (s.today != null) setStats(s);
+        });
+    } finally {
+      setActionLoading(false);
+    }
+  }
+
   return (
     <div className="p-6 md:p-8">
       <div className="mb-6">
@@ -910,6 +1209,9 @@ export default function AppointmentsPage() {
           onView={setViewingAppointment}
           onComplete={handleComplete}
           onCancel={setCancelingAppointment}
+          onConfirm={handleConfirm}
+          onReschedule={setReschedulingAppointment}
+          onUnavailable={handleUnavailable}
           slug={slug}
           businessName={businessName}
         />
@@ -930,6 +1232,15 @@ export default function AppointmentsPage() {
           appointment={cancelingAppointment}
           onConfirm={handleCancel}
           onClose={() => setCancelingAppointment(null)}
+          loading={actionLoading}
+        />
+      )}
+
+      {reschedulingAppointment && (
+        <RescheduleModal
+          appointment={reschedulingAppointment}
+          onConfirm={handleReschedule}
+          onClose={() => setReschedulingAppointment(null)}
           loading={actionLoading}
         />
       )}
