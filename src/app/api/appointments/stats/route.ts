@@ -61,7 +61,7 @@ export async function GET() {
         .neq("status", "cancelled"),
       supabase
         .from("appointments")
-        .select("services(price_cents)")
+        .select("price_cents, service_id, services(price_cents)")
         .eq("professional_id", user.id)
         .gte("date", monthStartStr)
         .lte("date", monthEndStr)
@@ -74,6 +74,8 @@ export async function GET() {
     ]);
 
     const revenueMonth = (monthAppointments ?? []).reduce((sum, appt) => {
+      // Use snapshot price if available, fallback to current service price
+      if (appt.price_cents != null) return sum + appt.price_cents;
       const service = Array.isArray(appt.services)
         ? appt.services[0]
         : appt.services;

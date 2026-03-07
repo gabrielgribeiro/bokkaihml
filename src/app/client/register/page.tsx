@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { User, Mail, Lock, Phone, AlertCircle } from "lucide-react";
+import { User, Mail, Lock, Phone, AlertCircle, Calendar, Users } from "lucide-react";
 
 export default function ClientRegisterPage() {
   const router = useRouter();
@@ -11,6 +11,8 @@ export default function ClientRegisterPage() {
     name: "",
     email: "",
     phone: "",
+    gender: "",
+    birth_date: "",
     password: "",
     confirmPassword: "",
   });
@@ -52,6 +54,8 @@ export default function ClientRegisterPage() {
           name: form.name,
           email: form.email,
           phone: form.phone || undefined,
+          gender: form.gender || undefined,
+          birth_date: form.birth_date || undefined,
           password: form.password,
         }),
       });
@@ -154,6 +158,50 @@ export default function ClientRegisterPage() {
               placeholder="(11) 99999-9999"
               className="h-10 w-full rounded-xl border border-gray-300 bg-white pl-10 pr-3 py-2 text-sm text-foreground transition-all duration-200 placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-secondary/30 focus:border-secondary"
             />
+          </div>
+        </div>
+
+        <div className="grid grid-cols-2 gap-3">
+          <div className="flex flex-col gap-1">
+            <label htmlFor="gender" className="text-sm font-medium text-foreground">
+              Gênero
+            </label>
+            <div className="relative">
+              <div className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400">
+                <Users className="h-4 w-4" />
+              </div>
+              <select
+                id="gender"
+                name="gender"
+                value={form.gender}
+                onChange={(e) => setForm((prev) => ({ ...prev, gender: e.target.value }))}
+                className="h-10 w-full rounded-xl border border-gray-300 bg-white pl-10 pr-3 py-2 text-sm text-foreground transition-all duration-200 focus:outline-none focus:ring-2 focus:ring-secondary/30 focus:border-secondary appearance-none"
+              >
+                <option value="">Selecione</option>
+                <option value="male">Masculino</option>
+                <option value="female">Feminino</option>
+                <option value="other">Outro</option>
+              </select>
+            </div>
+          </div>
+          <div className="flex flex-col gap-1">
+            <label htmlFor="birth_date" className="text-sm font-medium text-foreground">
+              Data de nascimento
+            </label>
+            <div className="relative">
+              <div className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400">
+                <Calendar className="h-4 w-4" />
+              </div>
+              <input
+                id="birth_date"
+                name="birth_date"
+                type="date"
+                value={form.birth_date}
+                onChange={handleChange}
+                max={new Date().toISOString().split("T")[0]}
+                className="h-10 w-full rounded-xl border border-gray-300 bg-white pl-10 pr-3 py-2 text-sm text-foreground transition-all duration-200 focus:outline-none focus:ring-2 focus:ring-secondary/30 focus:border-secondary"
+              />
+            </div>
           </div>
         </div>
 

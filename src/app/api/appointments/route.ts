@@ -241,6 +241,7 @@ export async function POST(request: NextRequest) {
         end_time,
         status: "pending",
         notes: notes ?? null,
+        price_cents: service.price_cents,
       })
       .select()
       .single();

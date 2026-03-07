@@ -410,7 +410,7 @@ function AppointmentCard({
       : null;
 
   return (
-    <div className="rounded-xl border border-gray-200 bg-white p-4 shadow-sm space-y-3">
+    <div className="rounded-2xl border border-gray-100 bg-white p-6 shadow-sm space-y-3">
       <div className="flex items-start justify-between gap-2">
         <div>
           <p className="font-semibold text-foreground text-sm">

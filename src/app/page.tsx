@@ -273,7 +273,7 @@ export default function Home() {
 
           <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
             {features.map((feature, i) => (
-              <ViewportFadeIn key={feature.title} delay={i * 0.07}>
+              <ViewportFadeIn key={feature.title} delay={i * 0.07} className="h-full">
                 <div className="group rounded-2xl border border-gray-100 bg-white p-8 shadow-sm hover:shadow-md hover:-translate-y-1 transition-all duration-200 h-full">
                   <div
                     className={`mb-5 flex h-12 w-12 items-center justify-center rounded-xl ${feature.bg}`}
@@ -340,8 +340,8 @@ export default function Home() {
 
           <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
             {segments.map((seg, i) => (
-              <ViewportFadeIn key={seg.title} delay={i * 0.05}>
-                <div className="rounded-2xl bg-white/[0.08] border border-white/10 p-6 text-center hover:bg-white/[0.12] transition-all duration-200">
+              <ViewportFadeIn key={seg.title} delay={i * 0.05} className="h-full">
+                <div className="rounded-2xl bg-white/[0.08] border border-white/10 p-6 text-center hover:bg-white/[0.12] transition-all duration-200 h-full flex flex-col items-center justify-center">
                   <span className="text-3xl">{seg.emoji}</span>
                   <h3 className="font-heading text-sm font-semibold text-white mt-3 mb-1">
                     {seg.title}
@@ -372,17 +372,17 @@ export default function Home() {
 
           <div className="grid grid-cols-1 gap-6 sm:grid-cols-3">
             {testimonials.map((t, i) => (
-              <ViewportFadeIn key={t.name} delay={i * 0.1}>
-                <div className="rounded-2xl border border-gray-100 bg-white p-8 shadow-sm hover:shadow-md transition-shadow">
+              <ViewportFadeIn key={t.name} delay={i * 0.1} className="h-full">
+                <div className="rounded-2xl border border-gray-100 bg-white p-8 shadow-sm hover:shadow-md transition-shadow h-full flex flex-col">
                   <div className="flex gap-0.5 mb-4">
                     {Array.from({ length: t.stars }).map((_, j) => (
                       <Star key={j} className="h-4 w-4 text-yellow-400 fill-yellow-400" />
                     ))}
                   </div>
-                  <p className="text-gray-700 text-sm leading-relaxed mb-6">
+                  <p className="text-gray-700 text-sm leading-relaxed mb-6 flex-1">
                     &ldquo;{t.comment}&rdquo;
                   </p>
-                  <div className="flex items-center gap-3">
+                  <div className="flex items-center gap-3 mt-auto">
                     <div
                       className={`flex h-10 w-10 items-center justify-center rounded-full ${t.color} text-white font-bold text-sm`}
                     >

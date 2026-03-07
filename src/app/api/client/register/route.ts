@@ -3,7 +3,7 @@ import { NextRequest, NextResponse } from "next/server";
 
 export async function POST(request: NextRequest) {
   try {
-    const { email, password, name, phone } = await request.json();
+    const { email, password, name, phone, gender, birth_date } = await request.json();
 
     if (!email || !password || !name) {
       return NextResponse.json(
@@ -65,6 +65,8 @@ export async function POST(request: NextRequest) {
           email,
           name: name.trim(),
           phone: phone ?? null,
+          gender: gender ?? null,
+          birth_date: birth_date ?? null,
           auth_id: authData.user.id,
         },
         { onConflict: "email" }

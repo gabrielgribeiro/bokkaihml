@@ -119,11 +119,11 @@ function StatsCards({ stats }: { stats: Stats | null }) {
   ];
 
   return (
-    <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-5">
+    <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-5">
       {items.map((item) => (
         <div
           key={item.label}
-          className="rounded-2xl border border-gray-100 bg-white p-5 shadow-sm hover:shadow-md transition-shadow duration-200"
+          className="rounded-2xl border border-gray-100 bg-white p-6 shadow-sm hover:shadow-md transition-shadow duration-200"
         >
           <p className="text-sm font-medium text-gray-500">{item.label}</p>
           <p className="mt-2 text-2xl font-bold text-foreground">
@@ -195,7 +195,7 @@ function AppointmentFilters({
       </div>
 
       {/* Additional filters */}
-      <div className="flex flex-wrap items-center gap-3 rounded-xl border bg-white p-4 shadow-sm">
+      <div className="flex flex-wrap items-center gap-3 rounded-2xl border border-gray-100 bg-white p-4 shadow-sm">
         <div className="flex items-center gap-2">
           <label className="text-xs font-medium text-gray-500">De</label>
           <input
@@ -292,7 +292,7 @@ function AppointmentTable({
 
   if (loading) {
     return (
-      <div className="rounded-xl border bg-white p-12 text-center text-gray-500 shadow-sm">
+      <div className="rounded-2xl border border-gray-100 bg-white p-12 text-center text-gray-500 shadow-sm">
         Carregando agendamentos…
       </div>
     );
@@ -301,7 +301,7 @@ function AppointmentTable({
   if (appointments.length === 0) {
     const profileUrl = slug ? `${APP_URL}/${slug}` : null;
     return (
-      <div className="rounded-xl border bg-white p-12 text-center shadow-sm">
+      <div className="rounded-2xl border border-gray-100 bg-white p-12 text-center shadow-sm">
         <p className="text-gray-500">
           Nenhum agendamento encontrado. Compartilhe seu link para receber
           agendamentos!
@@ -318,7 +318,7 @@ function AppointmentTable({
   }
 
   return (
-    <div className="overflow-hidden rounded-xl border bg-white shadow-sm">
+    <div className="overflow-hidden rounded-2xl border border-gray-100 bg-white shadow-sm">
       {/* Desktop table */}
       <div className="hidden md:block">
         <table className="w-full text-sm">
@@ -572,7 +572,7 @@ function Pagination({
   if (totalPages <= 1) return null;
 
   return (
-    <div className="flex items-center justify-between rounded-xl border bg-white px-6 py-3 shadow-sm">
+    <div className="flex items-center justify-between rounded-2xl border border-gray-100 bg-white px-6 py-3 shadow-sm">
       <p className="text-sm text-gray-500">
         Mostrando {offset + 1}–{Math.min(offset + PAGE_SIZE, total)} de{" "}
         {total} agendamentos
