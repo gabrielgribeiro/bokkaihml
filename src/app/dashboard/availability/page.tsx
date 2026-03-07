@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
-import { Plus, Trash2, Clock, CalendarOff } from "lucide-react";
+import { Plus, Trash2, CalendarOff } from "lucide-react";
 import { Availability, BlockedDate } from "@/types";
 import { formatDate } from "@/lib/utils";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";

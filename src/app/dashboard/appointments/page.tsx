@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { toast } from "sonner";
 import { formatCurrency } from "@/lib/utils";
 import { APP_URL } from "@/lib/constants";
 import { generateAppointmentReminderLink } from "@/lib/whatsapp";
@@ -51,45 +52,6 @@ interface ServiceOption {
   name: string;
 }
 
-// ── Toast ─────────────────────────────────────────────────────────────────────
-
-type ToastType = "success" | "error";
-
-interface ToastMessage {
-  id: number;
-  message: string;
-  type: ToastType;
-}
-
-function Toast({
-  toasts,
-  dismiss,
-}: {
-  toasts: ToastMessage[];
-  dismiss: (id: number) => void;
-}) {
-  return (
-    <div className="fixed bottom-6 right-6 z-50 flex flex-col gap-2">
-      {toasts.map((t) => (
-        <div
-          key={t.id}
-          className={`flex items-center gap-3 rounded-lg px-4 py-3 text-sm font-medium text-white shadow-lg transition-all ${
-            t.type === "success" ? "bg-secondary" : "bg-red-500"
-          }`}
-        >
-          <span>{t.message}</span>
-          <button
-            onClick={() => dismiss(t.id)}
-            className="ml-2 opacity-70 hover:opacity-100"
-          >
-            ✕
-          </button>
-        </div>
-      ))}
-    </div>
-  );
-}
-
 // ── Status Badge ──────────────────────────────────────────────────────────────
 
 function StatusBadge({ status }: { status: AppointmentStatus }) {
@@ -119,29 +81,28 @@ function StatusBadge({ status }: { status: AppointmentStatus }) {
 function StatsCards({ stats }: { stats: Stats | null }) {
   const items = [
     {
-      emoji: "📅",
       label: "Hoje",
       value: stats?.today ?? "—",
       suffix: "agendamentos",
+      iconColor: "bg-blue-50 text-blue-600",
     },
     {
-      emoji: "📆",
       label: "Esta semana",
       value: stats?.this_week ?? "—",
       suffix: "agendamentos",
+      iconColor: "bg-purple-50 text-purple-600",
     },
     {
-      emoji: "📊",
       label: "Este mês",
       value: stats?.this_month ?? "—",
       suffix: "agendamentos",
+      iconColor: "bg-emerald-50 text-emerald-600",
     },
     {
-      emoji: "💰",
       label: "Faturamento do mês",
-      value:
-        stats != null ? formatCurrency(stats.revenue_month) : "—",
+      value: stats != null ? formatCurrency(stats.revenue_month) : "—",
       suffix: null,
+      iconColor: "bg-orange-50 text-orange-600",
     },
   ];
 
@@ -150,20 +111,21 @@ function StatsCards({ stats }: { stats: Stats | null }) {
       {items.map((item) => (
         <div
           key={item.label}
-          className="rounded-xl border bg-white p-5 shadow-sm"
+          className="rounded-2xl border border-gray-100 bg-white p-5 shadow-sm hover:shadow-md transition-shadow duration-200"
         >
-          <div className="flex items-center gap-2">
-            <span className="text-xl">{item.emoji}</span>
-            <span className="text-sm font-medium text-gray-500">
-              {item.label}
-            </span>
-          </div>
-          <p className="mt-3 text-2xl font-bold text-primary">
-            {item.value}
-            {item.suffix && (
-              <span className="ml-1 text-sm font-normal text-gray-400">
-                {item.suffix}
-              </span>
+          <p className="text-sm font-medium text-gray-500">{item.label}</p>
+          <p className="mt-2 text-2xl font-bold text-foreground">
+            {stats == null ? (
+              <span className="inline-block h-7 w-16 rounded bg-gray-200 animate-pulse" />
+            ) : (
+              <>
+                {item.value}
+                {item.suffix && (
+                  <span className="ml-1 text-xs font-normal text-gray-400">
+                    {item.suffix}
+                  </span>
+                )}
+              </>
             )}
           </p>
         </div>
@@ -800,20 +762,6 @@ export default function AppointmentsPage() {
   const [cancelingAppointment, setCancelingAppointment] =
     useState<AppointmentItem | null>(null);
   const [actionLoading, setActionLoading] = useState(false);
-  const [toasts, setToasts] = useState<ToastMessage[]>([]);
-
-  function addToast(message: string, type: ToastType = "success") {
-    const id = Date.now();
-    setToasts((prev) => [...prev, { id, message, type }]);
-    setTimeout(
-      () => setToasts((prev) => prev.filter((t) => t.id !== id)),
-      4000
-    );
-  }
-
-  function dismissToast(id: number) {
-    setToasts((prev) => prev.filter((t) => t.id !== id));
-  }
 
   // Fetch professional slug and services (once)
   useEffect(() => {
@@ -892,10 +840,10 @@ export default function AppointmentsPage() {
       });
       const json = await res.json();
       if (!res.ok) {
-        addToast(json.error ?? "Erro ao concluir agendamento.", "error");
+        toast.error(json.error ?? "Erro ao concluir agendamento.");
         return;
       }
-      addToast("Agendamento marcado como concluído!");
+      toast.success("Agendamento marcado como concluído!");
       await fetchAppointments(filters, offset);
       // Refresh stats
       fetch("/api/appointments/stats")
@@ -922,11 +870,11 @@ export default function AppointmentsPage() {
       );
       const json = await res.json();
       if (!res.ok) {
-        addToast(json.error ?? "Erro ao cancelar agendamento.", "error");
+        toast.error(json.error ?? "Erro ao cancelar agendamento.");
         return;
       }
       setCancelingAppointment(null);
-      addToast("Agendamento cancelado.");
+      toast.success("Agendamento cancelado.");
       await fetchAppointments(filters, offset);
       fetch("/api/appointments/stats")
         .then((r) => r.json())
@@ -941,7 +889,7 @@ export default function AppointmentsPage() {
   return (
     <div className="p-6 md:p-8">
       <div className="mb-6">
-        <h1 className="text-2xl font-bold text-foreground">Agendamentos</h1>
+        <h1 className="font-heading text-2xl font-bold text-foreground">Agendamentos</h1>
         <p className="mt-1 text-sm text-gray-500">
           Gerencie todos os seus agendamentos.
         </p>
@@ -986,7 +934,6 @@ export default function AppointmentsPage() {
         />
       )}
 
-      <Toast toasts={toasts} dismiss={dismissToast} />
     </div>
   );
 }

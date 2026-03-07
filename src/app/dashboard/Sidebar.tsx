@@ -123,7 +123,7 @@ export default function Sidebar() {
       {/* Mobile overlay */}
       {mobileOpen && (
         <div
-          className="md:hidden fixed inset-0 z-20 bg-black/50 backdrop-blur-sm"
+          className="md:hidden fixed inset-0 z-30 bg-black/50 backdrop-blur-sm"
           onClick={() => setMobileOpen(false)}
         />
       )}
@@ -131,7 +131,7 @@ export default function Sidebar() {
       {/* Mobile drawer */}
       <aside
         className={cn(
-          "md:hidden fixed top-0 left-0 z-20 h-full w-64 bg-primary flex flex-col transition-transform duration-300 pt-12",
+          "md:hidden fixed top-0 left-0 z-40 h-full w-64 bg-primary flex flex-col transition-transform duration-300 pt-12",
           mobileOpen ? "translate-x-0" : "-translate-x-full"
         )}
       >
