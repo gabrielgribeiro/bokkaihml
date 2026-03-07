@@ -14,6 +14,7 @@ import {
   Menu,
   X,
   Zap,
+  Store,
 } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { useRouter } from "next/navigation";
@@ -21,6 +22,7 @@ import { cn } from "@/lib/utils";
 
 const navItems = [
   { href: "/dashboard", label: "Início", icon: LayoutDashboard, exact: true },
+  { href: "/dashboard/store", label: "Minha Loja", icon: Store },
   { href: "/dashboard/services", label: "Serviços", icon: Scissors },
   { href: "/dashboard/availability", label: "Disponibilidade", icon: Clock },
   { href: "/dashboard/appointments", label: "Agendamentos", icon: Calendar },

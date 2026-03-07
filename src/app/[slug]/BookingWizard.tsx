@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useCallback } from "react";
+import Image from "next/image";
 import { formatCurrency } from "@/lib/utils";
 import { BUSINESS_TYPES, TIMEZONE, MAX_BOOKING_MONTHS_AHEAD } from "@/lib/constants";
 
@@ -12,9 +13,15 @@ interface ProfessionalPublic {
   business_name: string;
   business_type: string;
   description?: string;
+  about?: string;
   address?: string;
   phone?: string;
   logo_url?: string;
+  banner_url?: string;
+  theme_color?: string;
+  instagram?: string;
+  facebook?: string;
+  website?: string;
   cancellation_policy_minutes: number;
   slot_interval_minutes: number;
 }
@@ -24,6 +31,9 @@ interface ServicePublic {
   name: string;
   duration_minutes: number;
   price_cents: number;
+  image_url?: string;
+  description?: string;
+  category?: string;
 }
 
 interface BookingWizardProps {
@@ -110,6 +120,16 @@ function BookingStepper({ step }: { step: number }) {
 
 // ─── Service Card ─────────────────────────────────────────────────────────────
 
+const CATEGORY_LABELS: Record<string, string> = {
+  corte: "Corte",
+  barba: "Barba",
+  combo: "Combo",
+  coloracao: "Coloração",
+  tratamento: "Tratamento",
+  infantil: "Infantil",
+  geral: "Geral",
+};
+
 function ServiceCard({
   service,
   onSelect,
@@ -120,18 +140,43 @@ function ServiceCard({
   return (
     <button
       onClick={onSelect}
-      className="w-full rounded-xl border border-gray-200 bg-white p-5 text-left shadow-sm transition-all hover:border-secondary hover:shadow-md active:scale-95"
+      className="w-full rounded-xl border border-gray-200 bg-white text-left shadow-sm transition-all hover:border-secondary hover:shadow-md active:scale-95 overflow-hidden"
     >
-      <div className="flex items-start justify-between gap-4">
-        <div className="min-w-0">
-          <p className="font-semibold text-foreground">{service.name}</p>
-          <p className="mt-1 text-sm text-gray-500">
-            ⏱ {formatDuration(service.duration_minutes)}
-          </p>
+      <div className="flex items-stretch">
+        {service.image_url ? (
+          <div className="relative w-24 shrink-0">
+            <Image
+              src={service.image_url}
+              alt={service.name}
+              fill
+              className="object-cover"
+              sizes="96px"
+            />
+          </div>
+        ) : null}
+        <div className="flex-1 p-4">
+          <div className="flex items-start justify-between gap-3">
+            <div className="min-w-0">
+              <div className="flex items-center gap-2 flex-wrap">
+                <p className="font-semibold text-foreground">{service.name}</p>
+                {service.category && service.category !== "geral" && (
+                  <span className="inline-flex items-center rounded-full bg-blue-50 px-2 py-0.5 text-xs font-medium text-blue-600">
+                    {CATEGORY_LABELS[service.category] ?? service.category}
+                  </span>
+                )}
+              </div>
+              {service.description && (
+                <p className="mt-1 text-xs text-gray-500 line-clamp-2">{service.description}</p>
+              )}
+              <p className="mt-1.5 text-sm text-gray-500">
+                ⏱ {formatDuration(service.duration_minutes)}
+              </p>
+            </div>
+            <span className="shrink-0 text-lg font-bold text-secondary">
+              {formatCurrency(service.price_cents)}
+            </span>
+          </div>
         </div>
-        <span className="shrink-0 text-lg font-bold text-secondary">
-          {formatCurrency(service.price_cents)}
-        </span>
       </div>
     </button>
   );
@@ -530,30 +575,124 @@ export default function BookingWizard({
     BUSINESS_TYPES[professional.business_type as keyof typeof BUSINESS_TYPES] ??
     professional.business_type;
 
+  const themeColor = professional.theme_color ?? "#1E3A5F";
+
+  const initials = professional.business_name
+    .split(" ")
+    .slice(0, 2)
+    .map((w) => w[0])
+    .join("")
+    .toUpperCase();
+
+  function buildSocialUrl(value: string, prefix: string): string {
+    if (value.startsWith("http")) return value;
+    const handle = value.replace(/^@/, "");
+    return `${prefix}${handle}`;
+  }
+
   return (
     <div className="min-h-screen bg-background">
       {/* Header */}
-      <header className="bg-primary px-4 py-8 text-white">
-        <div className="mx-auto max-w-lg">
-          {professional.logo_url && (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img
-              src={professional.logo_url}
-              alt={professional.business_name}
-              className="mb-4 h-16 w-16 rounded-full object-cover"
+      <header className="relative text-white">
+        {/* Banner */}
+        <div
+          className="relative h-48 md:h-64 w-full"
+          style={{
+            background: professional.banner_url
+              ? undefined
+              : `linear-gradient(135deg, ${themeColor}, ${themeColor}bb)`,
+          }}
+        >
+          {professional.banner_url && (
+            <Image
+              src={professional.banner_url}
+              alt="Banner"
+              fill
+              className="object-cover"
+              priority
+              sizes="100vw"
             />
           )}
-          <h1 className="text-2xl font-bold">{professional.business_name}</h1>
-          <p className="text-sm text-blue-200">{businessTypeLabel}</p>
-          {professional.description && (
-            <p className="mt-2 text-sm text-blue-100">{professional.description}</p>
-          )}
-          <div className="mt-3 flex flex-wrap gap-4 text-sm text-blue-200">
-            {professional.address && (
-              <span>📍 {professional.address}</span>
+          <div className="absolute inset-0 bg-gradient-to-t from-black/50 to-transparent" />
+        </div>
+
+        {/* Profile area */}
+        <div className="relative px-4 pb-6" style={{ background: themeColor }}>
+          <div className="mx-auto max-w-lg">
+            {/* Logo overlapping banner */}
+            <div className="-mt-12 mb-4 flex items-end gap-4">
+              <div
+                className="h-20 w-20 rounded-full border-4 border-white shadow-lg overflow-hidden flex-shrink-0"
+                style={{ background: themeColor }}
+              >
+                {professional.logo_url ? (
+                  <Image
+                    src={professional.logo_url}
+                    alt={professional.business_name}
+                    width={80}
+                    height={80}
+                    className="object-cover w-full h-full"
+                  />
+                ) : (
+                  <div className="flex h-full w-full items-center justify-center text-white font-bold text-xl">
+                    {initials}
+                  </div>
+                )}
+              </div>
+            </div>
+
+            <h1 className="text-2xl font-bold">{professional.business_name}</h1>
+            <p className="text-sm text-blue-200">{businessTypeLabel}</p>
+
+            {(professional.about || professional.description) && (
+              <p className="mt-2 text-sm text-blue-100 leading-relaxed">
+                {professional.about || professional.description}
+              </p>
             )}
-            {professional.phone && (
-              <span>📞 {professional.phone}</span>
+
+            <div className="mt-3 flex flex-wrap gap-4 text-sm text-blue-200">
+              {professional.address && (
+                <span>📍 {professional.address}</span>
+              )}
+              {professional.phone && (
+                <span>📞 {professional.phone}</span>
+              )}
+            </div>
+
+            {/* Social links */}
+            {(professional.instagram || professional.facebook || professional.website) && (
+              <div className="mt-3 flex flex-wrap gap-3">
+                {professional.instagram && (
+                  <a
+                    href={buildSocialUrl(professional.instagram, "https://instagram.com/")}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="flex items-center gap-1.5 rounded-lg bg-white/10 px-3 py-1.5 text-xs font-medium text-white hover:bg-white/20 transition-colors"
+                  >
+                    📸 Instagram
+                  </a>
+                )}
+                {professional.facebook && (
+                  <a
+                    href={buildSocialUrl(professional.facebook, "https://facebook.com/")}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="flex items-center gap-1.5 rounded-lg bg-white/10 px-3 py-1.5 text-xs font-medium text-white hover:bg-white/20 transition-colors"
+                  >
+                    👍 Facebook
+                  </a>
+                )}
+                {professional.website && (
+                  <a
+                    href={professional.website.startsWith("http") ? professional.website : `https://${professional.website}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="flex items-center gap-1.5 rounded-lg bg-white/10 px-3 py-1.5 text-xs font-medium text-white hover:bg-white/20 transition-colors"
+                  >
+                    🌐 Website
+                  </a>
+                )}
+              </div>
             )}
           </div>
         </div>
@@ -779,6 +918,29 @@ export default function BookingWizard({
           </div>
         )}
       </main>
+
+      {/* Footer */}
+      <footer className="border-t border-gray-100 bg-white py-6 px-4 text-center">
+        <div className="mx-auto max-w-lg space-y-2">
+          {(professional.address || professional.phone) && (
+            <div className="flex flex-wrap justify-center gap-4 text-sm text-gray-500">
+              {professional.address && <span>📍 {professional.address}</span>}
+              {professional.phone && <span>📞 {professional.phone}</span>}
+            </div>
+          )}
+          <p className="text-xs text-gray-400">
+            Agendamento online por{" "}
+            <a
+              href="https://bokkai.com.br"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="font-semibold text-primary hover:underline"
+            >
+              Bokkai
+            </a>
+          </p>
+        </div>
+      </footer>
     </div>
   );
 }
