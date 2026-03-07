@@ -82,3 +82,86 @@ export async function POST(request: NextRequest) {
     );
   }
 }
+
+export async function GET() {
+  try {
+    const supabase = await createClient();
+    const {
+      data: { user },
+    } = await supabase.auth.getUser();
+
+    if (!user) {
+      return NextResponse.json({ error: "Não autorizado." }, { status: 401 });
+    }
+
+    const { data, error } = await supabase
+      .from("professionals")
+      .select("*")
+      .eq("id", user.id)
+      .single();
+
+    if (error || !data) {
+      return NextResponse.json(
+        { error: "Profissional não encontrado." },
+        { status: 404 }
+      );
+    }
+
+    return NextResponse.json({ professional: data });
+  } catch {
+    return NextResponse.json(
+      { error: "Erro interno do servidor." },
+      { status: 500 }
+    );
+  }
+}
+
+export async function PUT(request: NextRequest) {
+  try {
+    const supabase = await createClient();
+    const {
+      data: { user },
+    } = await supabase.auth.getUser();
+
+    if (!user) {
+      return NextResponse.json({ error: "Não autorizado." }, { status: 401 });
+    }
+
+    const {
+      logo_url,
+      banner_url,
+      about,
+      theme_color,
+      instagram,
+      facebook,
+      website,
+    } = await request.json();
+
+    const { data, error } = await supabase
+      .from("professionals")
+      .update({
+        logo_url: logo_url ?? null,
+        banner_url: banner_url ?? null,
+        about: about || null,
+        theme_color: theme_color || "#1E3A5F",
+        instagram: instagram || null,
+        facebook: facebook || null,
+        website: website || null,
+      })
+      .eq("id", user.id)
+      .select()
+      .single();
+
+    if (error) {
+      return NextResponse.json({ error: error.message }, { status: 500 });
+    }
+
+    return NextResponse.json({ professional: data });
+  } catch {
+    return NextResponse.json(
+      { error: "Erro interno do servidor." },
+      { status: 500 }
+    );
+  }
+}
+

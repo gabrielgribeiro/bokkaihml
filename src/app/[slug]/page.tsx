@@ -14,7 +14,7 @@ async function getProfessionalData(slug: string) {
   const { data: professional } = await supabase
     .from("professionals")
     .select(
-      "id, name, business_name, slug, business_type, description, address, phone, logo_url, cancellation_policy_minutes, slot_interval_minutes"
+      "id, name, business_name, slug, business_type, description, about, address, phone, logo_url, banner_url, theme_color, instagram, facebook, website, cancellation_policy_minutes, slot_interval_minutes"
     )
     .eq("slug", slug)
     .single();
@@ -25,7 +25,7 @@ async function getProfessionalData(slug: string) {
     await Promise.all([
       supabase
         .from("services")
-        .select("id, name, duration_minutes, price_cents")
+        .select("id, name, duration_minutes, price_cents, image_url, description, category")
         .eq("professional_id", professional.id)
         .eq("active", true)
         .order("sort_order", { ascending: true })

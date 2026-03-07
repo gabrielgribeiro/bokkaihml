@@ -1,11 +1,13 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
-import { Plus, Pencil, Trash2, AlertCircle, Scissors } from "lucide-react";
+import { Plus, Pencil, Trash2, AlertCircle, Scissors, Camera } from "lucide-react";
+import Image from "next/image";
 import { Service } from "@/types";
 import { formatCurrency } from "@/lib/utils";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
+import { uploadImage } from "@/lib/upload";
 
 // ── Switch ────────────────────────────────────────────────────────────────────
 
@@ -34,19 +36,38 @@ function Switch({ checked, onChange, disabled }: { checked: boolean; onChange: (
 
 const DURATION_OPTIONS = [15, 30, 45, 60, 90, 120];
 
+const CATEGORY_OPTIONS = [
+  { value: "corte", label: "Corte" },
+  { value: "barba", label: "Barba" },
+  { value: "combo", label: "Combo" },
+  { value: "coloracao", label: "Coloração" },
+  { value: "tratamento", label: "Tratamento" },
+  { value: "infantil", label: "Infantil" },
+  { value: "geral", label: "Geral / Outros" },
+];
+
+const CATEGORY_LABELS: Record<string, string> = Object.fromEntries(
+  CATEGORY_OPTIONS.map(({ value, label }) => [value, label])
+);
+
 interface ServiceFormData {
   name: string;
   duration_minutes: number;
   price_reais: string;
   active: boolean;
+  image_url: string | null;
+  description: string;
+  category: string;
 }
 
 function ServiceModal({
   service,
+  professionalId,
   onClose,
   onSave,
 }: {
   service: Service | null;
+  professionalId: string | null;
   onClose: () => void;
   onSave: (data: ServiceFormData) => Promise<void>;
 }) {
@@ -55,9 +76,30 @@ function ServiceModal({
     duration_minutes: service?.duration_minutes ?? 30,
     price_reais: service ? (service.price_cents / 100).toFixed(2) : "",
     active: service?.active ?? true,
+    image_url: service?.image_url ?? null,
+    description: service?.description ?? "",
+    category: service?.category ?? "geral",
   });
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
+  const [uploadingImage, setUploadingImage] = useState(false);
+  const imageInputRef = useRef<HTMLInputElement>(null);
+
+  async function handleImageChange(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setUploadingImage(true);
+    try {
+      const folder = professionalId ? `${professionalId}/services` : "service-images";
+      const url = await uploadImage(file, "services", folder);
+      setForm((f) => ({ ...f, image_url: url }));
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : "Erro ao fazer upload da imagem.");
+    } finally {
+      setUploadingImage(false);
+      e.target.value = "";
+    }
+  }
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -79,8 +121,8 @@ function ServiceModal({
   return (
     <div className="fixed inset-0 z-40 flex items-center justify-center p-4">
       <div className="absolute inset-0 bg-black/40 backdrop-blur-sm" onClick={onClose} />
-      <div className="relative z-10 w-full max-w-md rounded-2xl bg-white shadow-2xl animate-in zoom-in-95 fade-in duration-200">
-        <div className="border-b border-gray-100 px-6 py-4">
+      <div className="relative z-10 w-full max-w-md rounded-2xl bg-white shadow-2xl animate-in zoom-in-95 fade-in duration-200 max-h-[90vh] overflow-y-auto">
+        <div className="border-b border-gray-100 px-6 py-4 sticky top-0 bg-white z-10">
           <h2 className="font-heading text-lg font-semibold text-foreground">
             {service ? "Editar Serviço" : "Novo Serviço"}
           </h2>
@@ -92,6 +134,55 @@ function ServiceModal({
               {error}
             </div>
           )}
+
+          {/* Image upload */}
+          <div className="flex flex-col gap-1">
+            <label className="text-sm font-medium text-foreground">Foto do serviço</label>
+            <div
+              className="relative h-32 w-32 rounded-xl overflow-hidden cursor-pointer bg-gray-100 border-2 border-dashed border-gray-200 hover:opacity-80 transition-opacity flex items-center justify-center"
+              onClick={() => imageInputRef.current?.click()}
+            >
+              {form.image_url ? (
+                <Image
+                  src={form.image_url}
+                  alt="Foto do serviço"
+                  fill
+                  className="object-cover"
+                  sizes="128px"
+                />
+              ) : (
+                <div className="flex flex-col items-center gap-1 text-gray-400">
+                  <Camera className="h-6 w-6" />
+                  <span className="text-xs">Adicionar foto</span>
+                </div>
+              )}
+              {uploadingImage && (
+                <div className="absolute inset-0 flex items-center justify-center bg-black/30">
+                  <svg className="h-5 w-5 animate-spin text-white" viewBox="0 0 24 24" fill="none">
+                    <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
+                    <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
+                  </svg>
+                </div>
+              )}
+            </div>
+            {form.image_url && (
+              <button
+                type="button"
+                onClick={() => setForm((f) => ({ ...f, image_url: null }))}
+                className="text-xs text-red-500 font-medium hover:underline w-fit"
+              >
+                Remover foto
+              </button>
+            )}
+            <input
+              ref={imageInputRef}
+              type="file"
+              accept="image/jpeg,image/png,image/webp"
+              className="hidden"
+              onChange={handleImageChange}
+            />
+          </div>
+
           <div className="flex flex-col gap-1">
             <label className="text-sm font-medium text-foreground">
               Nome do serviço <span className="text-red-500">*</span>
@@ -104,6 +195,36 @@ function ServiceModal({
               placeholder="Ex: Corte de cabelo"
             />
           </div>
+
+          <div className="flex flex-col gap-1">
+            <div className="flex items-center justify-between">
+              <label className="text-sm font-medium text-foreground">Descrição</label>
+              <span className="text-xs text-gray-400">{form.description.length}/500</span>
+            </div>
+            <textarea
+              value={form.description}
+              onChange={(e) => setForm({ ...form, description: e.target.value.slice(0, 500) })}
+              rows={3}
+              className="w-full rounded-xl border border-gray-300 px-3 py-2 text-sm focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/30 resize-none"
+              placeholder="Descreva o serviço, o que inclui..."
+            />
+          </div>
+
+          <div className="flex flex-col gap-1">
+            <label className="text-sm font-medium text-foreground">Categoria</label>
+            <select
+              value={form.category}
+              onChange={(e) => setForm({ ...form, category: e.target.value })}
+              className="h-10 w-full rounded-xl border border-gray-300 px-3 text-sm focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/30 bg-white"
+            >
+              {CATEGORY_OPTIONS.map((opt) => (
+                <option key={opt.value} value={opt.value}>
+                  {opt.label}
+                </option>
+              ))}
+            </select>
+          </div>
+
           <div className="flex flex-col gap-1">
             <label className="text-sm font-medium text-foreground">Duração</label>
             <select
@@ -151,7 +272,7 @@ function ServiceModal({
             </button>
             <button
               type="submit"
-              disabled={saving}
+              disabled={saving || uploadingImage}
               className="flex items-center gap-2 rounded-xl bg-primary px-4 py-2 text-sm font-medium text-white hover:bg-primary/90 disabled:opacity-50 transition-colors"
             >
               {saving ? (
@@ -178,6 +299,7 @@ function ServiceModal({
 export default function ServicesPage() {
   const [services, setServices] = useState<Service[]>([]);
   const [loading, setLoading] = useState(true);
+  const [professionalId, setProfessionalId] = useState<string | null>(null);
   const [modalOpen, setModalOpen] = useState(false);
   const [editingService, setEditingService] = useState<Service | null>(null);
   const [deletingService, setDeletingService] = useState<Service | null>(null);
@@ -189,11 +311,17 @@ export default function ServicesPage() {
     try {
       const res = await fetch("/api/services");
       const json = await res.json();
-      if (res.ok) setServices(json.services ?? []);
+      if (res.ok) {
+        const list: Service[] = json.services ?? [];
+        setServices(list);
+        if (list.length > 0 && !professionalId) {
+          setProfessionalId(list[0].professional_id);
+        }
+      }
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [professionalId]);
 
   useEffect(() => {
     fetchServices();
@@ -206,6 +334,9 @@ export default function ServicesPage() {
       duration_minutes: formData.duration_minutes,
       price_cents,
       active: formData.active,
+      image_url: formData.image_url,
+      description: formData.description || null,
+      category: formData.category,
     };
 
     const isEdit = !!editingService;
@@ -301,6 +432,7 @@ export default function ServicesPage() {
           <div className="space-y-0">
             {[1, 2, 3].map((i) => (
               <div key={i} className="flex items-center gap-4 px-6 py-4 border-b border-gray-50 last:border-0">
+                <div className="h-10 w-10 rounded-xl bg-gray-200 animate-pulse shrink-0" />
                 <div className="h-4 w-48 rounded bg-gray-200 animate-pulse" />
                 <div className="h-4 w-16 rounded bg-gray-200 animate-pulse" />
                 <div className="h-4 w-16 rounded bg-gray-200 animate-pulse" />
@@ -327,7 +459,8 @@ export default function ServicesPage() {
           <table className="w-full text-sm">
             <thead className="border-b border-gray-100 bg-gray-50/50 text-left text-xs font-semibold uppercase tracking-wide text-gray-500">
               <tr>
-                <th className="px-6 py-3">Nome</th>
+                <th className="px-6 py-3">Serviço</th>
+                <th className="px-6 py-3 hidden md:table-cell">Categoria</th>
                 <th className="px-6 py-3">Duração</th>
                 <th className="px-6 py-3">Preço</th>
                 <th className="px-6 py-3">Status</th>
@@ -337,7 +470,36 @@ export default function ServicesPage() {
             <tbody className="divide-y divide-gray-50">
               {services.map((service) => (
                 <tr key={service.id} className="hover:bg-gray-50/50 transition-colors">
-                  <td className="px-6 py-4 font-medium text-foreground">{service.name}</td>
+                  <td className="px-6 py-4">
+                    <div className="flex items-center gap-3">
+                      {service.image_url ? (
+                        <div className="relative h-10 w-10 rounded-xl overflow-hidden flex-shrink-0">
+                          <Image
+                            src={service.image_url}
+                            alt={service.name}
+                            fill
+                            className="object-cover"
+                            sizes="40px"
+                          />
+                        </div>
+                      ) : (
+                        <div className="h-10 w-10 rounded-xl bg-gray-100 flex items-center justify-center text-gray-400 flex-shrink-0">
+                          <Scissors className="h-4 w-4" />
+                        </div>
+                      )}
+                      <div>
+                        <p className="font-medium text-foreground">{service.name}</p>
+                        {service.description && (
+                          <p className="text-xs text-gray-400 line-clamp-1 max-w-xs">{service.description}</p>
+                        )}
+                      </div>
+                    </div>
+                  </td>
+                  <td className="px-6 py-4 hidden md:table-cell">
+                    <span className="inline-flex items-center rounded-full bg-blue-50 px-2.5 py-0.5 text-xs font-medium text-blue-700">
+                      {CATEGORY_LABELS[service.category ?? "geral"] ?? service.category ?? "Geral"}
+                    </span>
+                  </td>
                   <td className="px-6 py-4 text-gray-500">{service.duration_minutes} min</td>
                   <td className="px-6 py-4 font-medium text-foreground">{formatCurrency(service.price_cents)}</td>
                   <td className="px-6 py-4">
@@ -380,6 +542,7 @@ export default function ServicesPage() {
       {modalOpen && (
         <ServiceModal
           service={editingService}
+          professionalId={professionalId}
           onClose={handleCloseModal}
           onSave={handleSave}
         />

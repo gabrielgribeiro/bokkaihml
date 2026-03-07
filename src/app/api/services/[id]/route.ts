@@ -16,7 +16,7 @@ export async function PUT(
     }
 
     const { id } = await params;
-    const { name, duration_minutes, price_cents, active, sort_order } =
+    const { name, duration_minutes, price_cents, active, sort_order, image_url, description, category } =
       await request.json();
 
     if (!name || duration_minutes == null) {
@@ -34,6 +34,9 @@ export async function PUT(
         price_cents: price_cents ?? 0,
         active: active ?? true,
         sort_order: sort_order ?? 0,
+        image_url: image_url ?? null,
+        description: description || null,
+        category: category || "geral",
       })
       .eq("id", id)
       .eq("professional_id", user.id)

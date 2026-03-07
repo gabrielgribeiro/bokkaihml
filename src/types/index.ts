@@ -7,6 +7,12 @@ export interface Professional {
   business_type: 'barbershop' | 'clinic' | 'personal_trainer' | 'other';
   description?: string;
   logo_url?: string;
+  banner_url?: string;
+  about?: string;
+  theme_color?: string;
+  instagram?: string;
+  facebook?: string;
+  website?: string;
   address?: string;
   phone?: string;
   cancellation_policy_minutes: number;
@@ -22,6 +28,9 @@ export interface Service {
   price_cents: number;
   active: boolean;
   sort_order: number;
+  image_url?: string;
+  description?: string;
+  category?: string;
   created_at: string;
 }
 
