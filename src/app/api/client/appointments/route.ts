@@ -50,7 +50,7 @@ export async function GET(request: NextRequest) {
     } else if (status === "cancelled") {
       query = query.eq("status", "cancelled");
     } else if (status === "past") {
-      query = query.or(`status.eq.completed,and(status.eq.cancelled)`);
+      query = query.or("status.eq.completed,status.eq.cancelled");
     }
     // status === "all" → no status filter
 

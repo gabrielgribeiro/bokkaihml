@@ -21,7 +21,7 @@ import {
 } from "lucide-react";
 import { FadeIn, ConfirmDialog } from "@/components/ui";
 import { formatCurrency } from "@/lib/utils";
-import type { Client } from "@/types";
+import type { Client, Appointment } from "@/types";
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -30,7 +30,7 @@ interface AppointmentWithDetails {
   date: string;
   start_time: string;
   end_time: string;
-  status: "confirmed" | "cancelled" | "completed";
+  status: Appointment["status"];
   notes?: string;
   cancelled_at?: string;
   cancellation_reason?: string;
