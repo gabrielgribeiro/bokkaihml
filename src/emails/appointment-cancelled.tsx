@@ -18,7 +18,6 @@ interface AppointmentCancelledProps {
   time: string;
   cancellationReason?: string | null;
   bookingUrl: string;
-  businessName: string;
 }
 
 export default function AppointmentCancelled({
@@ -28,7 +27,6 @@ export default function AppointmentCancelled({
   time,
   cancellationReason,
   bookingUrl,
-  businessName,
 }: AppointmentCancelledProps) {
   return (
     <Html lang="pt-BR">
@@ -93,7 +91,7 @@ export default function AppointmentCancelled({
 
           {/* Footer */}
           <Section style={footerStyle}>
-            <Text style={footerTextStyle}>— {businessName} via Bokkai</Text>
+            <Text style={footerTextStyle}>Powered by Bokkai | bokkai.com.br</Text>
           </Section>
         </Container>
       </Body>

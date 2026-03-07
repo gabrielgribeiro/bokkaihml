@@ -106,7 +106,7 @@ export default function AppointmentNotification({
           {/* Footer */}
           <Section style={footerStyle}>
             <Text style={footerTextStyle}>
-              Bokkai — Seu sistema de agendamento
+              Powered by Bokkai | bokkai.com.br
             </Text>
           </Section>
         </Container>
