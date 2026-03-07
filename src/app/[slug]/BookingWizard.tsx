@@ -4,6 +4,7 @@ import { useState, useCallback } from "react";
 import Image from "next/image";
 import { formatCurrency } from "@/lib/utils";
 import { BUSINESS_TYPES, TIMEZONE, MAX_BOOKING_MONTHS_AHEAD } from "@/lib/constants";
+import { generateBookingConfirmationLink } from "@/lib/whatsapp";
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -432,6 +433,25 @@ function BookingConfirmation({
             : `${cancellationPolicyMinutes} min`}{" "}
           de antecedência.
         </div>
+      )}
+
+      {professional.phone && (
+        <a
+          href={generateBookingConfirmationLink({
+            professionalPhone: professional.phone,
+            clientName,
+            serviceName: service.name,
+            date: formatDatePT(date),
+            time,
+            businessName: professional.business_name,
+          })}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="flex w-full items-center justify-center gap-2 rounded-xl py-3 font-semibold text-white transition-opacity hover:opacity-90"
+          style={{ backgroundColor: "#25D366" }}
+        >
+          💬 Confirmar via WhatsApp
+        </a>
       )}
 
       <button

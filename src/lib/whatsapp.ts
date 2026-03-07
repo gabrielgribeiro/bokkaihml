@@ -19,3 +19,15 @@ export function generateAppointmentReminderLink(data: {
   const message = `Olá ${data.clientName}! 👋\n\nLembrando do seu agendamento:\n📋 ${data.serviceName}\n📅 ${data.date}\n⏰ ${data.time}\n\nAté lá! 😊\n\n— ${data.businessName} via Bokkai`;
   return generateWhatsAppLink(data.clientPhone, message);
 }
+
+export function generateBookingConfirmationLink(data: {
+  professionalPhone: string;
+  clientName: string;
+  serviceName: string;
+  date: string;
+  time: string;
+  businessName: string;
+}): string {
+  const message = `Olá, ${data.businessName}! ✅ Acabei de confirmar meu agendamento:\n\n💈 ${data.serviceName}\n📅 ${data.date}\n⏰ ${data.time}\n\nAté lá! 😊\n\n— ${data.clientName}`;
+  return generateWhatsAppLink(data.professionalPhone, message);
+}
