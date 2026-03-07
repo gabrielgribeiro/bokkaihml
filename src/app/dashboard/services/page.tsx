@@ -1,38 +1,11 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { toast } from "sonner";
+import { Plus, Pencil, Trash2, AlertCircle, Scissors } from "lucide-react";
 import { Service } from "@/types";
 import { formatCurrency } from "@/lib/utils";
-
-// ── Toast ────────────────────────────────────────────────────────────────────
-
-type ToastType = "success" | "error";
-
-interface ToastMessage {
-  id: number;
-  message: string;
-  type: ToastType;
-}
-
-function Toast({ toasts, dismiss }: { toasts: ToastMessage[]; dismiss: (id: number) => void }) {
-  return (
-    <div className="fixed bottom-6 right-6 z-50 flex flex-col gap-2">
-      {toasts.map((t) => (
-        <div
-          key={t.id}
-          className={`flex items-center gap-3 rounded-lg px-4 py-3 text-sm font-medium text-white shadow-lg transition-all ${
-            t.type === "success" ? "bg-secondary" : "bg-red-500"
-          }`}
-        >
-          <span>{t.message}</span>
-          <button onClick={() => dismiss(t.id)} className="ml-2 opacity-70 hover:opacity-100">
-            ✕
-          </button>
-        </div>
-      ))}
-    </div>
-  );
-}
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 
 // ── Switch ────────────────────────────────────────────────────────────────────
 
@@ -44,7 +17,7 @@ function Switch({ checked, onChange, disabled }: { checked: boolean; onChange: (
       aria-checked={checked}
       disabled={disabled}
       onClick={onChange}
-      className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors focus:outline-none disabled:opacity-50 ${
+      className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors focus:outline-none focus:ring-2 focus:ring-secondary/30 disabled:opacity-50 ${
         checked ? "bg-secondary" : "bg-gray-300"
       }`}
     >
@@ -54,20 +27,6 @@ function Switch({ checked, onChange, disabled }: { checked: boolean; onChange: (
         }`}
       />
     </button>
-  );
-}
-
-// ── Badge ────────────────────────────────────────────────────────────────────
-
-function Badge({ active }: { active: boolean }) {
-  return (
-    <span
-      className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium ${
-        active ? "bg-green-100 text-green-800" : "bg-gray-100 text-gray-600"
-      }`}
-    >
-      {active ? "Ativo" : "Inativo"}
-    </span>
   );
 }
 
@@ -118,35 +77,39 @@ function ServiceModal({
   }
 
   return (
-    <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/50 p-4">
-      <div className="w-full max-w-md rounded-xl bg-white shadow-xl">
-        <div className="border-b px-6 py-4">
-          <h2 className="text-lg font-semibold text-foreground">
+    <div className="fixed inset-0 z-40 flex items-center justify-center p-4">
+      <div className="absolute inset-0 bg-black/40 backdrop-blur-sm" onClick={onClose} />
+      <div className="relative z-10 w-full max-w-md rounded-2xl bg-white shadow-2xl animate-in zoom-in-95 fade-in duration-200">
+        <div className="border-b border-gray-100 px-6 py-4">
+          <h2 className="font-heading text-lg font-semibold text-foreground">
             {service ? "Editar Serviço" : "Novo Serviço"}
           </h2>
         </div>
-        <form onSubmit={handleSubmit} className="px-6 py-4 space-y-4">
+        <form onSubmit={handleSubmit} className="px-6 py-5 space-y-4">
           {error && (
-            <p className="rounded-md bg-red-50 px-3 py-2 text-sm text-red-600">{error}</p>
+            <div className="flex items-center gap-2 rounded-xl bg-red-50 px-3 py-2 text-sm text-red-600">
+              <AlertCircle className="h-4 w-4 shrink-0" />
+              {error}
+            </div>
           )}
-          <div>
-            <label className="block text-sm font-medium text-gray-700">
+          <div className="flex flex-col gap-1">
+            <label className="text-sm font-medium text-foreground">
               Nome do serviço <span className="text-red-500">*</span>
             </label>
             <input
               type="text"
               value={form.name}
               onChange={(e) => setForm({ ...form, name: e.target.value })}
-              className="mt-1 block w-full rounded-md border border-gray-300 px-3 py-2 text-sm focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary"
+              className="h-10 w-full rounded-xl border border-gray-300 px-3 text-sm focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/30"
               placeholder="Ex: Corte de cabelo"
             />
           </div>
-          <div>
-            <label className="block text-sm font-medium text-gray-700">Duração</label>
+          <div className="flex flex-col gap-1">
+            <label className="text-sm font-medium text-foreground">Duração</label>
             <select
               value={form.duration_minutes}
               onChange={(e) => setForm({ ...form, duration_minutes: Number(e.target.value) })}
-              className="mt-1 block w-full rounded-md border border-gray-300 px-3 py-2 text-sm focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary"
+              className="h-10 w-full rounded-xl border border-gray-300 px-3 text-sm focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/30 bg-white"
             >
               {DURATION_OPTIONS.map((d) => (
                 <option key={d} value={d}>
@@ -155,84 +118,56 @@ function ServiceModal({
               ))}
             </select>
           </div>
-          <div>
-            <label className="block text-sm font-medium text-gray-700">Preço (R$)</label>
+          <div className="flex flex-col gap-1">
+            <label className="text-sm font-medium text-foreground">Preço (R$)</label>
             <input
               type="number"
               min="0"
               step="0.01"
               value={form.price_reais}
               onChange={(e) => setForm({ ...form, price_reais: e.target.value })}
-              className="mt-1 block w-full rounded-md border border-gray-300 px-3 py-2 text-sm focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary"
+              className="h-10 w-full rounded-xl border border-gray-300 px-3 text-sm focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/30"
               placeholder="0,00"
             />
           </div>
-          <div className="flex items-center justify-between">
-            <label className="text-sm font-medium text-gray-700">Ativo</label>
+          <div className="flex items-center justify-between rounded-xl border border-gray-200 px-4 py-3">
+            <div>
+              <p className="text-sm font-medium text-foreground">Ativo</p>
+              <p className="text-xs text-gray-500">Visível para clientes</p>
+            </div>
             <Switch
               checked={form.active}
               onChange={() => setForm({ ...form, active: !form.active })}
             />
           </div>
-          <div className="flex justify-end gap-3 border-t pt-4">
+          <div className="flex justify-end gap-3 border-t border-gray-100 pt-4">
             <button
               type="button"
               onClick={onClose}
               disabled={saving}
-              className="rounded-md border border-gray-300 px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 disabled:opacity-50"
+              className="rounded-xl border border-gray-300 px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 disabled:opacity-50 transition-colors"
             >
               Cancelar
             </button>
             <button
               type="submit"
               disabled={saving}
-              className="rounded-md bg-primary px-4 py-2 text-sm font-medium text-white hover:bg-blue-900 disabled:opacity-50"
+              className="flex items-center gap-2 rounded-xl bg-primary px-4 py-2 text-sm font-medium text-white hover:bg-primary/90 disabled:opacity-50 transition-colors"
             >
-              {saving ? "Salvando…" : "Salvar"}
+              {saving ? (
+                <>
+                  <svg className="h-4 w-4 animate-spin" viewBox="0 0 24 24" fill="none">
+                    <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
+                    <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
+                  </svg>
+                  Salvando…
+                </>
+              ) : (
+                "Salvar"
+              )}
             </button>
           </div>
         </form>
-      </div>
-    </div>
-  );
-}
-
-// ── Delete Alert Dialog ───────────────────────────────────────────────────────
-
-function DeleteDialog({
-  onConfirm,
-  onCancel,
-  deleting,
-}: {
-  onConfirm: () => void;
-  onCancel: () => void;
-  deleting: boolean;
-}) {
-  return (
-    <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/50 p-4">
-      <div className="w-full max-w-sm rounded-xl bg-white shadow-xl">
-        <div className="px-6 py-4">
-          <h2 className="text-lg font-semibold text-foreground">Excluir serviço</h2>
-          <p className="mt-2 text-sm text-gray-600">
-            Tem certeza que deseja excluir este serviço? Esta ação não pode ser desfeita.
-          </p>
-        </div>
-        <div className="flex justify-end gap-3 border-t px-6 py-4">
-          <button
-            onClick={onCancel}
-            disabled={deleting}
-            className="rounded-md border border-gray-300 px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 disabled:opacity-50"
-          >
-            Cancelar
-          </button>
-          <button
-            onClick={onConfirm}
-            disabled={deleting}
-            className="rounded-md bg-red-600 px-4 py-2 text-sm font-medium text-white hover:bg-red-700 disabled:opacity-50"
-          >
-            {deleting ? "Excluindo…" : "Excluir"}
-          </button>
-        </div>
       </div>
     </div>
   );
@@ -247,18 +182,7 @@ export default function ServicesPage() {
   const [editingService, setEditingService] = useState<Service | null>(null);
   const [deletingService, setDeletingService] = useState<Service | null>(null);
   const [deleting, setDeleting] = useState(false);
-  const [toasts, setToasts] = useState<ToastMessage[]>([]);
   const [togglingId, setTogglingId] = useState<string | null>(null);
-
-  function addToast(message: string, type: ToastType = "success") {
-    const id = Date.now();
-    setToasts((prev) => [...prev, { id, message, type }]);
-    setTimeout(() => setToasts((prev) => prev.filter((t) => t.id !== id)), 4000);
-  }
-
-  function dismissToast(id: number) {
-    setToasts((prev) => prev.filter((t) => t.id !== id));
-  }
 
   const fetchServices = useCallback(async () => {
     setLoading(true);
@@ -300,7 +224,7 @@ export default function ServicesPage() {
     setModalOpen(false);
     setEditingService(null);
     await fetchServices();
-    addToast(isEdit ? "Serviço atualizado com sucesso!" : "Serviço criado com sucesso!");
+    toast.success(isEdit ? "Serviço atualizado com sucesso!" : "Serviço criado com sucesso!");
   }
 
   async function handleDelete() {
@@ -310,12 +234,12 @@ export default function ServicesPage() {
       const res = await fetch(`/api/services/${deletingService.id}`, { method: "DELETE" });
       if (!res.ok) {
         const json = await res.json();
-        addToast(json.error ?? "Erro ao excluir.", "error");
+        toast.error(json.error ?? "Erro ao excluir.");
         return;
       }
       setDeletingService(null);
       await fetchServices();
-      addToast("Serviço excluído com sucesso!");
+      toast.success("Serviço excluído com sucesso!");
     } finally {
       setDeleting(false);
     }
@@ -327,13 +251,13 @@ export default function ServicesPage() {
       const res = await fetch(`/api/services/${service.id}/toggle`, { method: "PATCH" });
       const json = await res.json();
       if (!res.ok) {
-        addToast(json.error ?? "Erro ao alterar status.", "error");
+        toast.error(json.error ?? "Erro ao alterar status.");
         return;
       }
       setServices((prev) =>
         prev.map((s) => (s.id === service.id ? json.service : s))
       );
-      addToast(json.service.active ? "Serviço ativado!" : "Serviço desativado!");
+      toast.success(json.service.active ? "Serviço ativado!" : "Serviço desativado!");
     } finally {
       setTogglingId(null);
     }
@@ -355,34 +279,53 @@ export default function ServicesPage() {
   }
 
   return (
-    <div className="p-8">
-      <div className="flex items-center justify-between">
+    <div className="p-6 md:p-8 max-w-6xl mx-auto">
+      <div className="flex items-center justify-between mb-8">
         <div>
-          <h1 className="text-2xl font-bold text-foreground">Serviços</h1>
+          <h1 className="font-heading text-2xl font-bold text-foreground">Serviços</h1>
           <p className="mt-1 text-sm text-gray-500">
             Gerencie os serviços oferecidos no seu negócio.
           </p>
         </div>
         <button
           onClick={handleNewService}
-          className="rounded-md bg-primary px-4 py-2 text-sm font-medium text-white hover:bg-blue-900"
+          className="flex items-center gap-2 rounded-xl bg-primary px-4 py-2.5 text-sm font-semibold text-white hover:bg-primary/90 transition-colors shadow-sm hover:shadow-md"
         >
-          + Novo Serviço
+          <Plus className="h-4 w-4" />
+          Novo Serviço
         </button>
       </div>
 
-      <div className="mt-8 rounded-xl border bg-white shadow-sm overflow-hidden">
+      <div className="rounded-2xl border border-gray-100 bg-white shadow-sm overflow-hidden">
         {loading ? (
-          <div className="p-8 text-center text-gray-500">Carregando serviços…</div>
+          <div className="space-y-0">
+            {[1, 2, 3].map((i) => (
+              <div key={i} className="flex items-center gap-4 px-6 py-4 border-b border-gray-50 last:border-0">
+                <div className="h-4 w-48 rounded bg-gray-200 animate-pulse" />
+                <div className="h-4 w-16 rounded bg-gray-200 animate-pulse" />
+                <div className="h-4 w-16 rounded bg-gray-200 animate-pulse" />
+                <div className="ml-auto h-6 w-16 rounded-full bg-gray-200 animate-pulse" />
+              </div>
+            ))}
+          </div>
         ) : services.length === 0 ? (
-          <div className="p-8 text-center">
-            <p className="text-gray-500">
-              Nenhum serviço cadastrado. Adicione seu primeiro serviço!
-            </p>
+          <div className="flex flex-col items-center py-16 text-center">
+            <div className="flex h-16 w-16 items-center justify-center rounded-full bg-gray-100 text-gray-400 mb-4">
+              <Scissors className="h-7 w-7" />
+            </div>
+            <p className="font-heading text-base font-semibold text-gray-600 mb-1">Nenhum serviço cadastrado</p>
+            <p className="text-sm text-gray-400 mb-5">Adicione seu primeiro serviço para começar a receber agendamentos</p>
+            <button
+              onClick={handleNewService}
+              className="flex items-center gap-2 rounded-xl bg-primary px-4 py-2 text-sm font-semibold text-white hover:bg-primary/90 transition-colors"
+            >
+              <Plus className="h-4 w-4" />
+              Adicionar serviço
+            </button>
           </div>
         ) : (
           <table className="w-full text-sm">
-            <thead className="border-b bg-gray-50 text-left text-xs font-semibold uppercase tracking-wide text-gray-500">
+            <thead className="border-b border-gray-100 bg-gray-50/50 text-left text-xs font-semibold uppercase tracking-wide text-gray-500">
               <tr>
                 <th className="px-6 py-3">Nome</th>
                 <th className="px-6 py-3">Duração</th>
@@ -391,15 +334,19 @@ export default function ServicesPage() {
                 <th className="px-6 py-3 text-right">Ações</th>
               </tr>
             </thead>
-            <tbody className="divide-y">
+            <tbody className="divide-y divide-gray-50">
               {services.map((service) => (
-                <tr key={service.id} className="hover:bg-gray-50">
+                <tr key={service.id} className="hover:bg-gray-50/50 transition-colors">
                   <td className="px-6 py-4 font-medium text-foreground">{service.name}</td>
-                  <td className="px-6 py-4 text-gray-600">{service.duration_minutes} min</td>
-                  <td className="px-6 py-4 text-gray-600">{formatCurrency(service.price_cents)}</td>
+                  <td className="px-6 py-4 text-gray-500">{service.duration_minutes} min</td>
+                  <td className="px-6 py-4 font-medium text-foreground">{formatCurrency(service.price_cents)}</td>
                   <td className="px-6 py-4">
-                    <div className="flex items-center gap-2">
-                      <Badge active={service.active} />
+                    <div className="flex items-center gap-3">
+                      <span className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-semibold ${
+                        service.active ? "bg-emerald-100 text-emerald-800" : "bg-gray-100 text-gray-600"
+                      }`}>
+                        {service.active ? "Ativo" : "Inativo"}
+                      </span>
                       <Switch
                         checked={service.active}
                         onChange={() => handleToggle(service)}
@@ -410,14 +357,16 @@ export default function ServicesPage() {
                   <td className="px-6 py-4 text-right">
                     <button
                       onClick={() => handleEditService(service)}
-                      className="mr-2 rounded px-3 py-1 text-xs font-medium text-primary hover:bg-blue-50"
+                      className="inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium text-primary hover:bg-primary/10 transition-colors mr-1"
                     >
+                      <Pencil className="h-3.5 w-3.5" />
                       Editar
                     </button>
                     <button
                       onClick={() => setDeletingService(service)}
-                      className="rounded px-3 py-1 text-xs font-medium text-red-600 hover:bg-red-50"
+                      className="inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium text-red-600 hover:bg-red-50 transition-colors"
                     >
+                      <Trash2 className="h-3.5 w-3.5" />
                       Excluir
                     </button>
                   </td>
@@ -436,15 +385,16 @@ export default function ServicesPage() {
         />
       )}
 
-      {deletingService && (
-        <DeleteDialog
-          onConfirm={handleDelete}
-          onCancel={() => setDeletingService(null)}
-          deleting={deleting}
-        />
-      )}
-
-      <Toast toasts={toasts} dismiss={dismissToast} />
+      <ConfirmDialog
+        open={!!deletingService}
+        onClose={() => setDeletingService(null)}
+        onConfirm={handleDelete}
+        title="Excluir serviço"
+        description={`Tem certeza que deseja excluir "${deletingService?.name}"? Esta ação não pode ser desfeita.`}
+        confirmText="Excluir"
+        isLoading={deleting}
+        variant="danger"
+      />
     </div>
   );
 }
