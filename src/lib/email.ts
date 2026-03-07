@@ -9,8 +9,9 @@ import ReviewRequest from "@/emails/review-request";
 import AppointmentRescheduled from "@/emails/appointment-rescheduled";
 import { generateICS } from "@/lib/calendar";
 import { APP_URL } from "@/lib/constants";
+import { formatPhone } from "@/lib/utils";
 
-const FROM_ADDRESS = "Bokkai <onboarding@resend.dev>";
+const FROM_ADDRESS = "Bokkai <noreply@bokkai.com.br>";
 
 function getResendClient(): Resend | null {
   const apiKey = process.env.RESEND_API_KEY;
@@ -49,8 +50,6 @@ export async function sendAppointmentConfirmationToClient(data: {
     uid: `${data.appointmentId}@bokkai.com.br`,
   });
 
-  const calendarDataUri = `data:text/calendar;charset=utf8,${encodeURIComponent(icsContent)}`;
-
   const html = await render(
     AppointmentConfirmed({
       clientName: data.clientName,
@@ -61,7 +60,7 @@ export async function sendAppointmentConfirmationToClient(data: {
       priceCents: data.priceCents,
       professionalName: data.professionalName,
       businessName: data.businessName,
-      calendarDataUri,
+      calendarDataUri: "",
     })
   );
 
@@ -98,7 +97,7 @@ export async function sendAppointmentNotificationToProfessional(data: {
     AppointmentNotification({
       clientName: data.clientName,
       clientEmail: data.clientEmail,
-      clientPhone: data.clientPhone,
+      clientPhone: formatPhone(data.clientPhone) || data.clientPhone,
       serviceName: data.serviceName,
       date: data.date,
       time: data.time,
@@ -174,7 +173,7 @@ export async function sendAppointmentReminder(data: {
       professionalName: data.professionalName,
       businessName: data.businessName,
       location: data.location,
-      professionalPhone: data.professionalPhone,
+      professionalPhone: formatPhone(data.professionalPhone) || data.professionalPhone,
       clientDashboardUrl,
     })
   );

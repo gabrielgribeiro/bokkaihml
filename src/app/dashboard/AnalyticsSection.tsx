@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import { formatPhone } from "@/lib/utils";
 import {
   Users,
   XCircle,
@@ -168,7 +169,7 @@ export default function AnalyticsSection() {
       [
         c.name,
         c.email,
-        c.phone ?? "—",
+        formatPhone(c.phone) || "—",
         c.gender ? GENDER_LABELS[c.gender] ?? c.gender : "—",
         c.birth_date ? calcAge(c.birth_date).toString() : "—",
         c.visits.toString(),
@@ -459,7 +460,7 @@ export default function AnalyticsSection() {
                       {client.email}
                     </td>
                     <td className="px-6 py-3 text-gray-500 hidden lg:table-cell whitespace-nowrap">
-                      {client.phone ?? "—"}
+                      {formatPhone(client.phone) || "—"}
                     </td>
                     <td className="px-6 py-3 text-gray-500 hidden lg:table-cell whitespace-nowrap">
                       {client.gender ? GENDER_LABELS[client.gender] ?? client.gender : "—"}

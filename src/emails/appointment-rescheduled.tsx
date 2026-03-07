@@ -2,13 +2,12 @@ import {
   Body,
   Container,
   Head,
-  Heading,
   Html,
   Preview,
   Section,
   Text,
-  Hr,
 } from "@react-email/components";
+import * as React from "react";
 
 interface AppointmentRescheduledProps {
   clientName: string;
@@ -30,95 +29,189 @@ export default function AppointmentRescheduled({
   businessName,
 }: AppointmentRescheduledProps) {
   return (
-    <Html>
+    <Html lang="pt-BR">
       <Head />
-      <Preview>
-        Seu agendamento foi reagendado — {serviceName}
-      </Preview>
-      <Body style={main}>
-        <Container style={container}>
-          <Heading style={heading}>Agendamento Reagendado</Heading>
-          <Text style={text}>Olá {clientName},</Text>
-          <Text style={text}>
-            Seu agendamento de <strong>{serviceName}</strong> em{" "}
-            <strong>{businessName}</strong> foi reagendado.
-          </Text>
+      <Preview>Seu agendamento foi reagendado — {serviceName}</Preview>
+      <Body style={bodyStyle}>
+        <Container style={containerStyle}>
+          <Section style={headerStyle}>
+            <Text style={logoStyle}>Bokkai</Text>
+            <Text style={headerSubStyle}>Sistema de Agendamento</Text>
+          </Section>
 
-          <Section style={detailsBox}>
-            <Text style={detailLabel}>Horário anterior:</Text>
-            <Text style={detailValueOld}>
-              {oldDate} às {oldTime}
+          <Section style={contentStyle}>
+            <Text style={titleStyle}>🔄 Agendamento Reagendado</Text>
+            <Text style={textStyle}>
+              Olá, {clientName}! Seu agendamento de{" "}
+              <strong>{serviceName}</strong> em <strong>{businessName}</strong>{" "}
+              foi reagendado.
             </Text>
-            <Hr style={divider} />
-            <Text style={detailLabel}>Novo horário:</Text>
-            <Text style={detailValueNew}>
-              {newDate} às {newTime}
+
+            <Text style={sectionTitleStyle}>❌ Horário Anterior</Text>
+            <table
+              width="100%"
+              cellPadding="0"
+              cellSpacing="0"
+              style={oldDetailsTableStyle}
+            >
+              <tbody>
+                <tr>
+                  <td style={labelCellStyle}>Data</td>
+                  <td style={valueOldCellStyle}>{oldDate}</td>
+                </tr>
+                <tr>
+                  <td style={labelCellStyle}>Horário</td>
+                  <td style={valueOldCellStyle}>{oldTime}</td>
+                </tr>
+              </tbody>
+            </table>
+
+            <Text style={sectionTitleStyle}>✅ Novo Horário</Text>
+            <table
+              width="100%"
+              cellPadding="0"
+              cellSpacing="0"
+              style={newDetailsTableStyle}
+            >
+              <tbody>
+                <tr>
+                  <td style={labelCellStyle}>Data</td>
+                  <td style={valueCellStyle}>{newDate}</td>
+                </tr>
+                <tr>
+                  <td style={labelCellStyle}>Horário</td>
+                  <td style={valueCellStyle}>{newTime}</td>
+                </tr>
+              </tbody>
+            </table>
+
+            <Text style={infoStyle}>
+              Se tiver qualquer dúvida, entre em contato com {businessName}.
             </Text>
           </Section>
 
-          <Text style={text}>
-            Se tiver qualquer dúvida, entre em contato com o estabelecimento.
-          </Text>
-          <Text style={footer}>— Equipe Bokkai</Text>
+          <Section style={footerStyle}>
+            <Text style={footerTextStyle}>
+              Powered by Bokkai | bokkai.com.br
+            </Text>
+          </Section>
         </Container>
       </Body>
     </Html>
   );
 }
 
-const main = {
-  backgroundColor: "#f6f9fc",
+const bodyStyle: React.CSSProperties = {
+  backgroundColor: "#F8FAFE",
   fontFamily:
-    '-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Oxygen-Sans,Ubuntu,sans-serif',
+    '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif',
+  margin: 0,
+  padding: "20px 0",
 };
-const container = {
+
+const containerStyle: React.CSSProperties = {
+  backgroundColor: "#ffffff",
   margin: "0 auto",
-  padding: "40px 20px",
   maxWidth: "560px",
 };
-const heading = {
-  fontSize: "24px",
-  fontWeight: "700" as const,
-  color: "#1a1a2e",
+
+const headerStyle: React.CSSProperties = {
+  backgroundColor: "#1E3A5F",
+  padding: "24px 32px",
+  textAlign: "center" as const,
+};
+
+const logoStyle: React.CSSProperties = {
+  color: "#ffffff",
+  fontSize: "28px",
+  fontWeight: "700",
+  margin: "0",
+};
+
+const headerSubStyle: React.CSSProperties = {
+  color: "#00C9A7",
+  fontSize: "13px",
+  margin: "4px 0 0",
+};
+
+const contentStyle: React.CSSProperties = {
+  padding: "28px 32px",
+};
+
+const titleStyle: React.CSSProperties = {
+  color: "#1E3A5F",
+  fontSize: "20px",
+  fontWeight: "600",
+  margin: "0 0 8px",
+};
+
+const textStyle: React.CSSProperties = {
+  color: "#4B5563",
+  fontSize: "15px",
+  lineHeight: "1.6",
+  margin: "0 0 20px",
+};
+
+const sectionTitleStyle: React.CSSProperties = {
+  color: "#1E3A5F",
+  fontSize: "14px",
+  fontWeight: "600",
+  margin: "0 0 8px",
+};
+
+const oldDetailsTableStyle: React.CSSProperties = {
+  borderLeft: "4px solid #EF4444",
+  backgroundColor: "#FEF2F2",
+  padding: "16px",
   marginBottom: "20px",
 };
-const text = {
-  fontSize: "14px",
-  lineHeight: "24px",
-  color: "#4a5568",
+
+const newDetailsTableStyle: React.CSSProperties = {
+  borderLeft: "4px solid #00C9A7",
+  backgroundColor: "#F0FDF4",
+  padding: "16px",
+  marginBottom: "20px",
 };
-const detailsBox = {
-  backgroundColor: "#ffffff",
-  border: "1px solid #e2e8f0",
-  borderRadius: "8px",
-  padding: "20px",
-  margin: "20px 0",
-};
-const detailLabel = {
-  fontSize: "12px",
-  fontWeight: "600" as const,
-  color: "#718096",
-  textTransform: "uppercase" as const,
-  marginBottom: "4px",
-};
-const detailValueOld = {
-  fontSize: "14px",
-  color: "#a0aec0",
-  textDecoration: "line-through" as const,
-  marginTop: "0",
-};
-const detailValueNew = {
-  fontSize: "16px",
-  fontWeight: "600" as const,
-  color: "#2d6a4f",
-  marginTop: "0",
-};
-const divider = {
-  borderColor: "#e2e8f0",
-  margin: "12px 0",
-};
-const footer = {
+
+const labelCellStyle: React.CSSProperties = {
+  color: "#6B7280",
   fontSize: "13px",
-  color: "#a0aec0",
-  marginTop: "24px",
+  fontWeight: "500",
+  padding: "6px 16px 6px 0",
+  verticalAlign: "top",
+  whiteSpace: "nowrap",
+};
+
+const valueCellStyle: React.CSSProperties = {
+  color: "#1A1A2E",
+  fontSize: "13px",
+  fontWeight: "600",
+  padding: "6px 0",
+  verticalAlign: "top",
+};
+
+const valueOldCellStyle: React.CSSProperties = {
+  color: "#9CA3AF",
+  fontSize: "13px",
+  textDecoration: "line-through",
+  padding: "6px 0",
+  verticalAlign: "top",
+};
+
+const infoStyle: React.CSSProperties = {
+  color: "#6B7280",
+  fontSize: "13px",
+  margin: "0",
+};
+
+const footerStyle: React.CSSProperties = {
+  backgroundColor: "#F3F4F6",
+  padding: "16px 32px",
+  textAlign: "center" as const,
+};
+
+const footerTextStyle: React.CSSProperties = {
+  color: "#9CA3AF",
+  fontSize: "12px",
+  margin: "0",
 };

@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
+import AdminGuard from "@/components/ui/admin-guard";
 import { Plus, Trash2, CalendarOff } from "lucide-react";
 import { Availability, BlockedDate } from "@/types";
 import { formatDate } from "@/lib/utils";
@@ -379,6 +380,7 @@ export default function AvailabilityPage() {
   }
 
   return (
+    <AdminGuard>
     <div className="p-6 md:p-8 max-w-4xl mx-auto">
       {/* ── Availability Schedule ─────────────────────────────── */}
       <div className="flex items-center justify-between mb-8">
@@ -513,5 +515,6 @@ export default function AvailabilityPage() {
         variant="warning"
       />
     </div>
+    </AdminGuard>
   );
 }

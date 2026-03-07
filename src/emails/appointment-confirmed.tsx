@@ -1,6 +1,5 @@
 import {
   Body,
-  Button,
   Container,
   Head,
   Hr,
@@ -32,7 +31,6 @@ export default function AppointmentConfirmed({
   priceCents,
   professionalName,
   businessName,
-  calendarDataUri,
 }: AppointmentConfirmedProps) {
   const price = new Intl.NumberFormat("pt-BR", {
     style: "currency",
@@ -45,71 +43,61 @@ export default function AppointmentConfirmed({
       <Preview>Seu agendamento foi confirmado! ✅</Preview>
       <Body style={bodyStyle}>
         <Container style={containerStyle}>
-          {/* Header */}
           <Section style={headerStyle}>
             <Text style={logoStyle}>Bokkai</Text>
             <Text style={headerSubStyle}>Sistema de Agendamento</Text>
           </Section>
 
-          {/* Greeting */}
-          <Section style={sectionStyle}>
+          <Section style={contentStyle}>
             <Text style={greetingStyle}>Olá, {clientName}! 👋</Text>
             <Text style={textStyle}>
               Seu agendamento foi confirmado com sucesso. Aqui estão os detalhes:
             </Text>
-          </Section>
 
-          {/* Appointment Card */}
-          <Section style={cardStyle}>
-            <Text style={cardTitleStyle}>📋 Detalhes do Agendamento</Text>
-            <Hr style={hrStyle} />
-            <table style={{ width: "100%", borderCollapse: "collapse" }}>
+            <table
+              width="100%"
+              cellPadding="0"
+              cellSpacing="0"
+              style={detailsTableStyle}
+            >
               <tbody>
                 <tr>
-                  <td style={labelStyle}>Serviço</td>
-                  <td style={valueStyle}>{serviceName}</td>
+                  <td style={labelCellStyle}>Serviço</td>
+                  <td style={valueCellStyle}>{serviceName}</td>
                 </tr>
                 <tr>
-                  <td style={labelStyle}>Data</td>
-                  <td style={valueStyle}>{date}</td>
+                  <td style={labelCellStyle}>Data</td>
+                  <td style={valueCellStyle}>{date}</td>
                 </tr>
                 <tr>
-                  <td style={labelStyle}>Horário</td>
-                  <td style={valueStyle}>{time}</td>
+                  <td style={labelCellStyle}>Horário</td>
+                  <td style={valueCellStyle}>{time}</td>
                 </tr>
                 <tr>
-                  <td style={labelStyle}>Duração</td>
-                  <td style={valueStyle}>{durationMinutes} minutos</td>
+                  <td style={labelCellStyle}>Duração</td>
+                  <td style={valueCellStyle}>{durationMinutes} minutos</td>
                 </tr>
                 <tr>
-                  <td style={labelStyle}>Preço</td>
-                  <td style={valueStyle}>{price}</td>
+                  <td style={labelCellStyle}>Preço</td>
+                  <td style={valueCellStyle}>{price}</td>
                 </tr>
                 <tr>
-                  <td style={labelStyle}>Profissional</td>
-                  <td style={valueStyle}>{professionalName}</td>
+                  <td style={labelCellStyle}>Profissional</td>
+                  <td style={valueCellStyle}>{professionalName}</td>
                 </tr>
               </tbody>
             </table>
-          </Section>
 
-          {/* Calendar Button */}
-          <Section style={{ textAlign: "center", margin: "24px 0" }}>
-            <Button href={calendarDataUri} style={buttonStyle}>
-              📅 Adicionar ao Calendário
-            </Button>
-          </Section>
+            <Text style={calendarTipStyle}>
+              📅 Use o arquivo <strong>agendamento.ics</strong> em anexo para
+              adicionar ao seu calendário.
+            </Text>
 
-          {/* Cancellation Info */}
-          <Section style={sectionStyle}>
             <Text style={infoStyle}>
               Precisa cancelar? Entre em contato diretamente com {businessName}.
             </Text>
           </Section>
 
-          <Hr style={hrStyle} />
-
-          {/* Footer */}
           <Section style={footerStyle}>
             <Text style={footerTextStyle}>
               Powered by Bokkai | bokkai.com.br
@@ -126,20 +114,19 @@ const bodyStyle: React.CSSProperties = {
   fontFamily:
     '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif',
   margin: 0,
-  padding: 0,
+  padding: "20px 0",
 };
 
 const containerStyle: React.CSSProperties = {
+  backgroundColor: "#ffffff",
   margin: "0 auto",
-  padding: "20px 0 48px",
   maxWidth: "560px",
 };
 
 const headerStyle: React.CSSProperties = {
   backgroundColor: "#1E3A5F",
-  borderRadius: "8px 8px 0 0",
   padding: "24px 32px",
-  textAlign: "center",
+  textAlign: "center" as const,
 };
 
 const logoStyle: React.CSSProperties = {
@@ -155,9 +142,8 @@ const headerSubStyle: React.CSSProperties = {
   margin: "4px 0 0",
 };
 
-const sectionStyle: React.CSSProperties = {
-  backgroundColor: "#ffffff",
-  padding: "24px 32px",
+const contentStyle: React.CSSProperties = {
+  padding: "28px 32px",
 };
 
 const greetingStyle: React.CSSProperties = {
@@ -171,48 +157,39 @@ const textStyle: React.CSSProperties = {
   color: "#4B5563",
   fontSize: "15px",
   lineHeight: "1.6",
-  margin: "0",
+  margin: "0 0 20px",
 };
 
-const cardStyle: React.CSSProperties = {
-  backgroundColor: "#ffffff",
-  border: "1px solid #E5E7EB",
+const detailsTableStyle: React.CSSProperties = {
   borderLeft: "4px solid #00C9A7",
-  borderRadius: "8px",
-  margin: "0 32px",
-  padding: "20px 24px",
+  backgroundColor: "#F9FAFB",
+  padding: "16px",
+  marginBottom: "20px",
 };
 
-const cardTitleStyle: React.CSSProperties = {
-  color: "#1E3A5F",
-  fontSize: "15px",
-  fontWeight: "600",
-  margin: "0 0 12px",
-};
-
-const labelStyle: React.CSSProperties = {
+const labelCellStyle: React.CSSProperties = {
   color: "#6B7280",
   fontSize: "13px",
   fontWeight: "500",
-  paddingBottom: "8px",
-  paddingRight: "16px",
-  width: "120px",
+  padding: "6px 16px 6px 0",
+  verticalAlign: "top",
+  whiteSpace: "nowrap",
 };
 
-const valueStyle: React.CSSProperties = {
+const valueCellStyle: React.CSSProperties = {
   color: "#1A1A2E",
   fontSize: "13px",
-  paddingBottom: "8px",
+  fontWeight: "600",
+  padding: "6px 0",
+  verticalAlign: "top",
 };
 
-const buttonStyle: React.CSSProperties = {
-  backgroundColor: "#1E3A5F",
-  borderRadius: "6px",
-  color: "#ffffff",
-  fontSize: "14px",
-  fontWeight: "600",
-  padding: "12px 24px",
-  textDecoration: "none",
+const calendarTipStyle: React.CSSProperties = {
+  color: "#1E3A5F",
+  fontSize: "13px",
+  backgroundColor: "#EFF6FF",
+  padding: "12px 16px",
+  margin: "0 0 20px",
 };
 
 const infoStyle: React.CSSProperties = {
@@ -221,16 +198,10 @@ const infoStyle: React.CSSProperties = {
   margin: "0",
 };
 
-const hrStyle: React.CSSProperties = {
-  borderColor: "#E5E7EB",
-  margin: "12px 0",
-};
-
 const footerStyle: React.CSSProperties = {
   backgroundColor: "#F3F4F6",
-  borderRadius: "0 0 8px 8px",
   padding: "16px 32px",
-  textAlign: "center",
+  textAlign: "center" as const,
 };
 
 const footerTextStyle: React.CSSProperties = {

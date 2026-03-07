@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
+import AdminGuard from "@/components/ui/admin-guard";
 import { Users, UserPlus, Trash2, Mail, Zap } from "lucide-react";
 
 // ── Types ─────────────────────────────────────────────────────────────────────
@@ -406,6 +407,7 @@ export default function TeamPage() {
   }
 
   return (
+    <AdminGuard>
     <div className="p-6 md:p-8 max-w-4xl mx-auto">
       <div className="mb-8">
         <h1 className="font-heading text-2xl font-bold text-foreground">Equipe</h1>
@@ -491,6 +493,7 @@ export default function TeamPage() {
         </div>
       )}
     </div>
+    </AdminGuard>
   );
 }
 

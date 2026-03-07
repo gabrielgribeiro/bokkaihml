@@ -69,7 +69,7 @@ RESEND_API_KEY=re_xxxxxxxxxxxx
 
 If `RESEND_API_KEY` is not set, emails are silently disabled — nothing breaks.
 
-The sender address defaults to `onboarding@resend.dev` (Resend's shared domain, great for development). For production, add and verify your own domain in Resend and update `FROM_ADDRESS` in `src/lib/email.ts`.
+The sender address is `noreply@bokkai.com.br` (verified domain on Resend).
 
 ## Teams
 

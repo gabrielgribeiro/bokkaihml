@@ -2,7 +2,8 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
-import { Plus, Pencil, Trash2, AlertCircle, Scissors, Camera } from "lucide-react";
+import AdminGuard from "@/components/ui/admin-guard";
+import { Plus, Pencil, Trash2, AlertCircle, Scissors, Camera, X } from "lucide-react";
 import Image from "next/image";
 import { Service } from "@/types";
 import { formatCurrency } from "@/lib/utils";
@@ -56,6 +57,7 @@ interface ServiceFormData {
   price_reais: string;
   active: boolean;
   image_url: string | null;
+  photos: string[];
   description: string;
   category: string;
 }
@@ -77,13 +79,16 @@ function ServiceModal({
     price_reais: service ? (service.price_cents / 100).toFixed(2) : "",
     active: service?.active ?? true,
     image_url: service?.image_url ?? null,
+    photos: service?.photos ?? [],
     description: service?.description ?? "",
     category: service?.category ?? "geral",
   });
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const [uploadingImage, setUploadingImage] = useState(false);
+  const [uploadingExtra, setUploadingExtra] = useState(false);
   const imageInputRef = useRef<HTMLInputElement>(null);
+  const extraInputRef = useRef<HTMLInputElement>(null);
 
   async function handleImageChange(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
@@ -99,6 +104,30 @@ function ServiceModal({
       setUploadingImage(false);
       e.target.value = "";
     }
+  }
+
+  async function handleExtraPhotoChange(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    if (form.photos.length >= 4) {
+      setError("Máximo de 4 fotos adicionais.");
+      return;
+    }
+    setUploadingExtra(true);
+    try {
+      const folder = professionalId ? `${professionalId}/services` : "service-images";
+      const url = await uploadImage(file, "services", folder);
+      setForm((f) => ({ ...f, photos: [...f.photos, url] }));
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : "Erro ao fazer upload da imagem.");
+    } finally {
+      setUploadingExtra(false);
+      e.target.value = "";
+    }
+  }
+
+  function handleRemoveExtraPhoto(index: number) {
+    setForm((f) => ({ ...f, photos: f.photos.filter((_, i) => i !== index) }));
   }
 
   async function handleSubmit(e: React.FormEvent) {
@@ -180,6 +209,47 @@ function ServiceModal({
               accept="image/jpeg,image/png,image/webp"
               className="hidden"
               onChange={handleImageChange}
+            />
+          </div>
+
+          {/* Extra photos */}
+          <div className="flex flex-col gap-1">
+            <label className="text-sm font-medium text-foreground">Fotos adicionais <span className="text-xs font-normal text-gray-400">(até 4)</span></label>
+            <div className="flex flex-wrap gap-2">
+              {form.photos.map((url, i) => (
+                <div key={i} className="relative h-20 w-20 rounded-xl overflow-hidden border border-gray-200">
+                  <Image src={url} alt={`Foto ${i + 1}`} fill className="object-cover" sizes="80px" />
+                  <button
+                    type="button"
+                    onClick={() => handleRemoveExtraPhoto(i)}
+                    className="absolute top-0.5 right-0.5 rounded-full bg-black/60 p-0.5 text-white hover:bg-black/80 transition-colors"
+                  >
+                    <X className="h-3 w-3" />
+                  </button>
+                </div>
+              ))}
+              {form.photos.length < 4 && (
+                <div
+                  className="relative h-20 w-20 rounded-xl overflow-hidden cursor-pointer bg-gray-100 border-2 border-dashed border-gray-200 hover:opacity-80 transition-opacity flex items-center justify-center"
+                  onClick={() => extraInputRef.current?.click()}
+                >
+                  {uploadingExtra ? (
+                    <svg className="h-5 w-5 animate-spin text-gray-400" viewBox="0 0 24 24" fill="none">
+                      <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
+                      <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
+                    </svg>
+                  ) : (
+                    <Plus className="h-5 w-5 text-gray-400" />
+                  )}
+                </div>
+              )}
+            </div>
+            <input
+              ref={extraInputRef}
+              type="file"
+              accept="image/jpeg,image/png,image/webp"
+              className="hidden"
+              onChange={handleExtraPhotoChange}
             />
           </div>
 
@@ -272,7 +342,7 @@ function ServiceModal({
             </button>
             <button
               type="submit"
-              disabled={saving || uploadingImage}
+              disabled={saving || uploadingImage || uploadingExtra}
               className="flex items-center gap-2 rounded-xl bg-primary px-4 py-2 text-sm font-medium text-white hover:bg-primary/90 disabled:opacity-50 transition-colors"
             >
               {saving ? (
@@ -343,6 +413,7 @@ export default function ServicesPage() {
       price_cents,
       active: formData.active,
       image_url: formData.image_url,
+      photos: formData.photos.length > 0 ? formData.photos : null,
       description: formData.description || null,
       category: formData.category,
     };
@@ -418,6 +489,7 @@ export default function ServicesPage() {
   }
 
   return (
+    <AdminGuard>
     <div className="p-6 md:p-8 max-w-6xl mx-auto">
       <div className="flex items-center justify-between mb-8">
         <div>
@@ -641,5 +713,6 @@ export default function ServicesPage() {
         variant="danger"
       />
     </div>
+    </AdminGuard>
   );
 }

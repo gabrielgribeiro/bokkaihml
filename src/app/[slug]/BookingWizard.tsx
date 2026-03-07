@@ -2,10 +2,10 @@
 
 import { useState, useCallback, useEffect } from "react";
 import Image from "next/image";
-import { formatCurrency } from "@/lib/utils";
+import { formatCurrency, formatPhone } from "@/lib/utils";
 import { BUSINESS_TYPES, TIMEZONE, MAX_BOOKING_MONTHS_AHEAD } from "@/lib/constants";
 import { createClient as createSupabaseClient } from "@/lib/supabase/client";
-import { Star, User, ChevronDown, ArrowRight, Eye, EyeOff } from "lucide-react";
+import { Star, User, ChevronDown, ChevronLeft, ChevronRight, ArrowRight, Eye, EyeOff } from "lucide-react";
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -34,6 +34,7 @@ interface ServicePublic {
   duration_minutes: number;
   price_cents: number;
   image_url?: string;
+  photos?: string[];
   description?: string;
   category?: string;
 }
@@ -150,48 +151,139 @@ function ServiceCard({
   service: ServicePublic;
   onSelect: () => void;
 }) {
+  const [expanded, setExpanded] = useState(false);
+  const [carouselIndex, setCarouselIndex] = useState(0);
+
+  // Build image array: main image + extra photos
+  const allImages: string[] = [];
+  if (service.image_url) allImages.push(service.image_url);
+  if (service.photos?.length) {
+    for (const p of service.photos) {
+      if (!allImages.includes(p)) allImages.push(p);
+    }
+  }
+
+  const hasDetails = allImages.length > 0 || service.description;
+
+  function prevImage() {
+    setCarouselIndex((i) => (i === 0 ? allImages.length - 1 : i - 1));
+  }
+  function nextImage() {
+    setCarouselIndex((i) => (i === allImages.length - 1 ? 0 : i + 1));
+  }
+
   return (
-    <button
-      onClick={onSelect}
-      className="w-full rounded-xl border border-gray-200 bg-white text-left shadow-sm transition-all hover:border-secondary hover:shadow-md active:scale-95 overflow-hidden"
-    >
-      <div className="flex items-stretch">
-        {service.image_url ? (
-          <div className="relative w-24 shrink-0">
-            <Image
-              src={service.image_url}
-              alt={service.name}
-              fill
-              className="object-cover"
-              sizes="96px"
-            />
-          </div>
-        ) : null}
-        <div className="flex-1 p-4">
-          <div className="flex items-start justify-between gap-3">
-            <div className="min-w-0">
-              <div className="flex items-center gap-2 flex-wrap">
-                <p className="font-semibold text-foreground">{service.name}</p>
-                {service.category && service.category !== "geral" && (
-                  <span className="inline-flex items-center rounded-full bg-blue-50 px-2 py-0.5 text-xs font-medium text-blue-600">
-                    {CATEGORY_LABELS[service.category] ?? service.category}
-                  </span>
+    <div className="w-full rounded-xl border border-gray-200 bg-white text-left shadow-sm transition-all overflow-hidden">
+      {/* Collapsed summary — always visible */}
+      <button
+        type="button"
+        onClick={() => hasDetails ? setExpanded((v) => !v) : onSelect()}
+        className="w-full text-left transition-colors hover:bg-gray-50"
+      >
+        <div className="flex items-stretch">
+          {service.image_url && !expanded ? (
+            <div className="relative w-24 shrink-0">
+              <Image
+                src={service.image_url}
+                alt={service.name}
+                fill
+                className="object-cover"
+                sizes="96px"
+              />
+            </div>
+          ) : null}
+          <div className="flex-1 p-4">
+            <div className="flex items-start justify-between gap-3">
+              <div className="min-w-0">
+                <div className="flex items-center gap-2 flex-wrap">
+                  <p className="font-semibold text-foreground">{service.name}</p>
+                  {service.category && service.category !== "geral" && (
+                    <span className="inline-flex items-center rounded-full bg-blue-50 px-2 py-0.5 text-xs font-medium text-blue-600">
+                      {CATEGORY_LABELS[service.category] ?? service.category}
+                    </span>
+                  )}
+                </div>
+                {!expanded && service.description && (
+                  <p className="mt-1 text-xs text-gray-500 line-clamp-2">{service.description}</p>
+                )}
+                <p className="mt-1.5 text-sm text-gray-500">
+                  ⏱ {formatDuration(service.duration_minutes)}
+                </p>
+              </div>
+              <div className="flex flex-col items-end gap-1 shrink-0">
+                <span className="text-lg font-bold text-secondary">
+                  {formatCurrency(service.price_cents)}
+                </span>
+                {hasDetails && (
+                  <ChevronDown className={`h-4 w-4 text-gray-400 transition-transform ${expanded ? "rotate-180" : ""}`} />
                 )}
               </div>
-              {service.description && (
-                <p className="mt-1 text-xs text-gray-500 line-clamp-2">{service.description}</p>
-              )}
-              <p className="mt-1.5 text-sm text-gray-500">
-                ⏱ {formatDuration(service.duration_minutes)}
-              </p>
             </div>
-            <span className="shrink-0 text-lg font-bold text-secondary">
-              {formatCurrency(service.price_cents)}
-            </span>
           </div>
         </div>
-      </div>
-    </button>
+      </button>
+
+      {/* Expanded details */}
+      {expanded && (
+        <div className="border-t border-gray-100">
+          {/* Photo carousel */}
+          {allImages.length > 0 && (
+            <div className="relative w-full aspect-[16/9] bg-gray-100">
+              <Image
+                src={allImages[carouselIndex]}
+                alt={`${service.name} — foto ${carouselIndex + 1}`}
+                fill
+                className="object-cover"
+                sizes="(max-width: 512px) 100vw, 512px"
+              />
+              {allImages.length > 1 && (
+                <>
+                  <button
+                    type="button"
+                    onClick={(e) => { e.stopPropagation(); prevImage(); }}
+                    className="absolute left-2 top-1/2 -translate-y-1/2 rounded-full bg-black/40 p-1.5 text-white hover:bg-black/60 transition-colors"
+                  >
+                    <ChevronLeft className="h-4 w-4" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={(e) => { e.stopPropagation(); nextImage(); }}
+                    className="absolute right-2 top-1/2 -translate-y-1/2 rounded-full bg-black/40 p-1.5 text-white hover:bg-black/60 transition-colors"
+                  >
+                    <ChevronRight className="h-4 w-4" />
+                  </button>
+                  {/* Dots */}
+                  <div className="absolute bottom-2 left-1/2 -translate-x-1/2 flex gap-1.5">
+                    {allImages.map((_, i) => (
+                      <button
+                        key={i}
+                        type="button"
+                        onClick={(e) => { e.stopPropagation(); setCarouselIndex(i); }}
+                        className={`h-1.5 rounded-full transition-all ${i === carouselIndex ? "w-4 bg-white" : "w-1.5 bg-white/60"}`}
+                      />
+                    ))}
+                  </div>
+                </>
+              )}
+            </div>
+          )}
+
+          {/* Description + CTA */}
+          <div className="px-4 py-3 space-y-3">
+            {service.description && (
+              <p className="text-sm text-gray-600 leading-relaxed whitespace-pre-line">{service.description}</p>
+            )}
+            <button
+              type="button"
+              onClick={onSelect}
+              className="w-full rounded-xl bg-secondary py-2.5 text-sm font-semibold text-white hover:bg-secondary/90 transition-colors"
+            >
+              Selecionar serviço
+            </button>
+          </div>
+        </div>
+      )}
+    </div>
   );
 }
 
@@ -1111,7 +1203,7 @@ export default function BookingWizard({
                 <span>📍 {professional.address}</span>
               )}
               {professional.phone && (
-                <span>📞 {professional.phone}</span>
+                <span>📞 {formatPhone(professional.phone)}</span>
               )}
             </div>
 
@@ -1660,7 +1752,7 @@ export default function BookingWizard({
           {(professional.address || professional.phone) && (
             <div className="flex flex-wrap justify-center gap-4 text-sm text-gray-500">
               {professional.address && <span>📍 {professional.address}</span>}
-              {professional.phone && <span>📞 {professional.phone}</span>}
+              {professional.phone && <span>📞 {formatPhone(professional.phone)}</span>}
             </div>
           )}
           <p className="text-xs text-gray-400">
