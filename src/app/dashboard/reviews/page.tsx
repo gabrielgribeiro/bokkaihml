@@ -255,26 +255,13 @@ export default function ReviewsDashboardPage() {
       setTotal(data.total ?? 0);
       setAverageRating(data.average_rating ?? 0);
       setTotalReviews(data.total_reviews ?? 0);
+      if (data.distribution) {
+        setDistribution(data.distribution);
+      }
     } finally {
       setLoading(false);
     }
   }, [professionalId, ratingFilter, offset]);
-
-  // Fetch distribution stats (no filter)
-  useEffect(() => {
-    if (!professionalId) return;
-    async function fetchDistribution() {
-      const res = await fetch(`/api/reviews?professional_id=${professionalId}&limit=100&offset=0`);
-      if (!res.ok) return;
-      const data = await res.json();
-      const dist: Record<number, number> = { 5: 0, 4: 0, 3: 0, 2: 0, 1: 0 };
-      (data.reviews as ReviewWithDetails[])?.forEach((r) => {
-        dist[r.rating] = (dist[r.rating] ?? 0) + 1;
-      });
-      setDistribution(dist);
-    }
-    fetchDistribution();
-  }, [professionalId, totalReviews]);
 
   useEffect(() => {
     fetchReviews();

@@ -148,22 +148,29 @@ export async function GET(request: NextRequest) {
     }
 
     // Calculate aggregate stats (unfiltered)
-    const { data: allReviews } = await supabase
+    const { data: statsData } = await supabase
       .from("reviews")
       .select("rating")
       .eq("professional_id", professionalId);
 
-    const totalReviews = allReviews?.length ?? 0;
+    const totalReviews = statsData?.length ?? 0;
     const averageRating =
       totalReviews > 0
-        ? allReviews!.reduce((sum, r) => sum + r.rating, 0) / totalReviews
+        ? statsData!.reduce((sum, r) => sum + r.rating, 0) / totalReviews
         : 0;
+
+    // Build distribution
+    const distribution: Record<number, number> = { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 };
+    statsData?.forEach((r) => {
+      distribution[r.rating] = (distribution[r.rating] ?? 0) + 1;
+    });
 
     return NextResponse.json({
       reviews: reviews ?? [],
       total: count ?? 0,
       average_rating: Math.round(averageRating * 10) / 10,
       total_reviews: totalReviews,
+      distribution,
     });
   } catch {
     return NextResponse.json(

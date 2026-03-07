@@ -491,6 +491,7 @@ function ReviewsSection({ professionalId }: { professionalId: string }) {
   const LIMIT = 5;
 
   useEffect(() => {
+    let cancelled = false;
     async function fetchReviews() {
       setLoading(true);
       try {
@@ -500,8 +501,9 @@ function ReviewsSection({ professionalId }: { professionalId: string }) {
           offset: String(offset),
         });
         const res = await fetch(`/api/reviews?${params}`);
-        if (!res.ok) return;
+        if (!res.ok || cancelled) return;
         const data = await res.json();
+        if (cancelled) return;
         if (offset === 0) {
           setReviews(data.reviews ?? []);
         } else {
@@ -511,10 +513,11 @@ function ReviewsSection({ professionalId }: { professionalId: string }) {
         setAverageRating(data.average_rating ?? 0);
         setTotalReviews(data.total_reviews ?? 0);
       } finally {
-        setLoading(false);
+        if (!cancelled) setLoading(false);
       }
     }
     fetchReviews();
+    return () => { cancelled = true; };
   }, [professionalId, offset]);
 
   if (!loading && totalReviews === 0) return null;

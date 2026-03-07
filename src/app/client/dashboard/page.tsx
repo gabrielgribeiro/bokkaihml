@@ -56,6 +56,8 @@ interface AppointmentWithDetails {
 
 type DashboardTab = "upcoming" | "history" | "profile";
 
+const MAX_REVIEW_COMMENT_LENGTH = 500;
+
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
 function formatDatePT(dateStr: string): string {
@@ -261,12 +263,12 @@ function ReviewModal({
             </label>
             <textarea
               value={comment}
-              onChange={(e) => setComment(e.target.value.slice(0, 500))}
+              onChange={(e) => setComment(e.target.value.slice(0, MAX_REVIEW_COMMENT_LENGTH))}
               placeholder="Conte como foi sua experiência..."
               rows={3}
               className="w-full rounded-xl border border-gray-300 px-3 py-2 text-sm text-foreground placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-secondary/30 focus:border-secondary resize-none"
             />
-            <p className="text-right text-xs text-gray-400">{comment.length}/500</p>
+            <p className="text-right text-xs text-gray-400">{comment.length}/{MAX_REVIEW_COMMENT_LENGTH}</p>
           </div>
 
           {/* Photo upload */}
