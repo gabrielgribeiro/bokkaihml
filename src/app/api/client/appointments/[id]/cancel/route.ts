@@ -1,5 +1,7 @@
 import { createClient } from "@/lib/supabase/server";
 import { NextRequest, NextResponse } from "next/server";
+import { sendCancellationNotificationToProfessional } from "@/lib/email";
+import { formatDate } from "@/lib/utils";
 
 export async function PATCH(
   request: NextRequest,
@@ -19,7 +21,7 @@ export async function PATCH(
     // Get client record
     const { data: client } = await supabase
       .from("clients")
-      .select("id")
+      .select("id, name, email")
       .eq("auth_id", user.id)
       .maybeSingle();
 
@@ -34,7 +36,7 @@ export async function PATCH(
     const { data: appointment, error: apptError } = await supabase
       .from("appointments")
       .select(
-        "id, date, start_time, status, client_id, professional_id, professionals(cancellation_policy_minutes)"
+        "id, date, start_time, status, client_id, professional_id, services(name), professionals(name, email, business_name, slug, cancellation_policy_minutes)"
       )
       .eq("id", id)
       .eq("client_id", client.id)
@@ -55,9 +57,9 @@ export async function PATCH(
     }
 
     // Check cancellation policy
-    const professional = appointment.professionals as unknown as {
-      cancellation_policy_minutes: number;
-    } | null;
+    const professional = Array.isArray(appointment.professionals)
+      ? appointment.professionals[0]
+      : appointment.professionals;
     const policyMinutes = professional?.cancellation_policy_minutes ?? 0;
 
     if (policyMinutes > 0) {
@@ -98,6 +100,34 @@ export async function PATCH(
         { status: 500 }
       );
     }
+
+    // Fire-and-forget cancellation notification to professional
+    (async () => {
+      try {
+        const service = Array.isArray(appointment.services)
+          ? appointment.services[0]
+          : appointment.services;
+
+        if (professional && service) {
+          await sendCancellationNotificationToProfessional({
+            professionalEmail: professional.email,
+            professionalName: professional.name,
+            clientName: client.name,
+            serviceName: service.name,
+            date: formatDate(appointment.date),
+            time: appointment.start_time.slice(0, 5),
+            cancellationReason: "Cancelado pelo cliente",
+            businessName: professional.business_name,
+            professionalSlug: professional.slug,
+          });
+        }
+      } catch (emailError) {
+        console.error(
+          "[email] Falha ao enviar notificação de cancelamento ao profissional:",
+          emailError
+        );
+      }
+    })();
 
     return NextResponse.json({ message: "Agendamento cancelado com sucesso." });
   } catch {

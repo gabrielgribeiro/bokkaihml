@@ -3,6 +3,8 @@ import { render } from "@react-email/components";
 import AppointmentConfirmed from "@/emails/appointment-confirmed";
 import AppointmentNotification from "@/emails/appointment-notification";
 import AppointmentCancelled from "@/emails/appointment-cancelled";
+import AppointmentReminder from "@/emails/appointment-reminder";
+import CancellationNotification from "@/emails/cancellation-notification";
 import { generateICS } from "@/lib/calendar";
 import { APP_URL } from "@/lib/constants";
 
@@ -133,7 +135,6 @@ export async function sendAppointmentCancelledToClient(data: {
       time: data.time,
       cancellationReason: data.cancellationReason,
       bookingUrl,
-      businessName: data.businessName,
     })
   );
 
@@ -141,6 +142,82 @@ export async function sendAppointmentCancelledToClient(data: {
     from: FROM_ADDRESS,
     to: data.clientEmail,
     subject: `Agendamento cancelado — ${data.serviceName}`,
+    html,
+  });
+}
+
+export async function sendAppointmentReminder(data: {
+  clientEmail: string;
+  clientName: string;
+  serviceName: string;
+  date: string;
+  time: string;
+  professionalName: string;
+  businessName: string;
+  professionalSlug: string;
+  location?: string | null;
+  professionalPhone?: string | null;
+}): Promise<void> {
+  const resend = getResendClient();
+  if (!resend) return;
+
+  const clientDashboardUrl = `${APP_URL}/client/dashboard`;
+
+  const html = await render(
+    AppointmentReminder({
+      clientName: data.clientName,
+      serviceName: data.serviceName,
+      date: data.date,
+      time: data.time,
+      professionalName: data.professionalName,
+      businessName: data.businessName,
+      location: data.location,
+      professionalPhone: data.professionalPhone,
+      clientDashboardUrl,
+    })
+  );
+
+  await resend.emails.send({
+    from: FROM_ADDRESS,
+    to: data.clientEmail,
+    subject: `Lembrete: Seu agendamento é amanhã — ${data.serviceName}`,
+    html,
+  });
+}
+
+export async function sendCancellationNotificationToProfessional(data: {
+  professionalEmail: string;
+  professionalName: string;
+  clientName: string;
+  serviceName: string;
+  date: string;
+  time: string;
+  cancellationReason?: string | null;
+  businessName: string;
+  professionalSlug: string;
+}): Promise<void> {
+  const resend = getResendClient();
+  if (!resend) return;
+
+  const bookingUrl = `${APP_URL}/${data.professionalSlug}`;
+
+  const html = await render(
+    CancellationNotification({
+      recipientName: data.professionalName,
+      cancelledByName: data.clientName,
+      serviceName: data.serviceName,
+      date: data.date,
+      time: data.time,
+      cancellationReason: data.cancellationReason,
+      bookingUrl,
+      businessName: data.businessName,
+    })
+  );
+
+  await resend.emails.send({
+    from: FROM_ADDRESS,
+    to: data.professionalEmail,
+    subject: `Agendamento cancelado: ${data.clientName} — ${data.serviceName}`,
     html,
   });
 }

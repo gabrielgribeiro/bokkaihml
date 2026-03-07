@@ -112,7 +112,7 @@ export default function AppointmentConfirmed({
           {/* Footer */}
           <Section style={footerStyle}>
             <Text style={footerTextStyle}>
-              — {businessName} via Bokkai
+              Powered by Bokkai | bokkai.com.br
             </Text>
           </Section>
         </Container>
