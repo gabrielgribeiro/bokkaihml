@@ -7,6 +7,7 @@ import AppointmentReminder from "@/emails/appointment-reminder";
 import CancellationNotification from "@/emails/cancellation-notification";
 import ReviewRequest from "@/emails/review-request";
 import AppointmentRescheduled from "@/emails/appointment-rescheduled";
+import TeamInvite from "@/emails/team-invite";
 import { generateICS } from "@/lib/calendar";
 import { APP_URL } from "@/lib/constants";
 import { formatPhone } from "@/lib/utils";
@@ -287,6 +288,56 @@ export async function sendAppointmentRescheduledToClient(data: {
     from: FROM_ADDRESS,
     to: data.clientEmail,
     subject: `Agendamento reagendado — ${data.serviceName}`,
+    html,
+  });
+}
+
+export async function sendTeamInviteEmail(data: {
+  email: string;
+  teamName: string;
+  inviterName: string;
+  inviteToken: string;
+}): Promise<void> {
+  const resend = getResendClient();
+  if (!resend) return;
+
+  const inviteUrl = `${APP_URL}/invite/${data.inviteToken}`;
+
+  const html = await render(
+    TeamInvite({
+      teamName: data.teamName,
+      inviterName: data.inviterName,
+      inviteUrl,
+    })
+  );
+
+  await resend.emails.send({
+    from: FROM_ADDRESS,
+    to: data.email,
+    subject: `Convite para a equipe ${data.teamName} — Bokkai`,
+    html,
+  });
+}
+
+export async function sendDeleteStoreVerification(data: {
+  email: string;
+  name: string;
+  code: string;
+}): Promise<void> {
+  const resend = getResendClient();
+  if (!resend) return;
+
+  const html = await render(
+    (await import("@/emails/email-verification")).default({
+      name: data.name,
+      code: data.code,
+    })
+  );
+
+  await resend.emails.send({
+    from: FROM_ADDRESS,
+    to: data.email,
+    subject: `Código de verificação para exclusão — ${data.code}`,
     html,
   });
 }

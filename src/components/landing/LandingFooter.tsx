@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Zap, Instagram, Twitter } from "lucide-react";
+import { Zap, Instagram, Twitter, Heart } from "lucide-react";
 
 export function LandingFooter() {
   return (
@@ -88,8 +88,8 @@ export function LandingFooter() {
           <p className="text-sm text-gray-500">
             © 2026 Bokkai. Todos os direitos reservados.
           </p>
-          <p className="text-sm text-gray-500">
-            Feito com ❤️ no Brasil 🇧🇷
+          <p className="inline-flex items-center gap-1 text-sm text-gray-500">
+            Feito com <Heart className="h-3.5 w-3.5 text-red-400 fill-red-400" /> no Brasil
           </p>
         </div>
       </div>

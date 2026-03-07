@@ -12,6 +12,14 @@ import {
   Settings,
   Share2,
   CheckCircle,
+  Scissors,
+  Sparkles,
+  PawPrint,
+  Stethoscope,
+  Dumbbell,
+  Palette,
+  Brain,
+  Camera,
 } from "lucide-react";
 import { LandingHeader } from "@/components/landing/LandingHeader";
 import { LandingFooter } from "@/components/landing/LandingFooter";
@@ -106,15 +114,17 @@ const steps = [
   },
 ];
 
-const segments = [
-  { emoji: "💈", title: "Barbearias", desc: "Gerencie cortes e agendamentos sem complicação" },
-  { emoji: "🧖‍♀️", title: "Clínicas de Estética", desc: "Procedimentos e consultas organizados" },
-  { emoji: "🐾", title: "Pet Shops", desc: "Banho, tosa e veterinário na hora certa" },
-  { emoji: "🦷", title: "Dentistas", desc: "Consultas e retornos sem fila de espera" },
-  { emoji: "💪", title: "Personal Trainers", desc: "Alunos agendam treinos online" },
-  { emoji: "🎨", title: "Tatuadores", desc: "Sessões organizadas, clientes confirmados" },
-  { emoji: "🧘", title: "Terapeutas", desc: "Agenda tranquila para você e seus pacientes" },
-  { emoji: "📷", title: "Fotógrafos", desc: "Ensaios e sessões agendados com antecedência" },
+import type { LucideIcon } from "lucide-react";
+
+const segments: { icon: LucideIcon; title: string; desc: string }[] = [
+  { icon: Scissors, title: "Barbearias", desc: "Gerencie cortes e agendamentos sem complicação" },
+  { icon: Sparkles, title: "Clínicas de Estética", desc: "Procedimentos e consultas organizados" },
+  { icon: PawPrint, title: "Pet Shops", desc: "Banho, tosa e veterinário na hora certa" },
+  { icon: Stethoscope, title: "Dentistas", desc: "Consultas e retornos sem fila de espera" },
+  { icon: Dumbbell, title: "Personal Trainers", desc: "Alunos agendam treinos online" },
+  { icon: Palette, title: "Tatuadores", desc: "Sessões organizadas, clientes confirmados" },
+  { icon: Brain, title: "Terapeutas", desc: "Agenda tranquila para você e seus pacientes" },
+  { icon: Camera, title: "Fotógrafos", desc: "Ensaios e sessões agendados com antecedência" },
 ];
 
 const testimonials = [
@@ -171,7 +181,7 @@ export default function Home() {
 
         <div className="relative mx-auto max-w-4xl text-center">
           <div className="mb-6 inline-flex items-center gap-2 rounded-full border border-secondary/30 bg-secondary/10 px-4 py-1.5 text-sm font-medium text-secondary">
-            ✨ Grátis para começar
+            <Sparkles className="h-4 w-4" /> Grátis para começar
           </div>
 
           <h1 className="font-heading text-4xl font-extrabold text-white sm:text-5xl lg:text-6xl leading-tight">
@@ -208,7 +218,7 @@ export default function Home() {
                 {[
                   { label: "Agendamentos hoje", value: "12", color: "text-secondary" },
                   { label: "Novos clientes", value: "34", color: "text-accent" },
-                  { label: "Avaliação média", value: "4.9 ⭐", color: "text-yellow-400" },
+                  { label: "Avaliação média", value: "4.9 ★", color: "text-yellow-400" },
                 ].map((stat) => (
                   <div
                     key={stat.label}
@@ -248,10 +258,17 @@ export default function Home() {
             Feito para profissionais que vivem de agenda
           </p>
           <div className="flex flex-wrap items-center justify-center gap-4">
-            {["💈 Barbearias", "🧖‍♀️ Estética", "🐾 Pet Shops", "🦷 Dentistas", "💪 Personal Trainers", "🎨 Tatuadores"].map(
+            {([
+              { icon: Scissors, label: "Barbearias" },
+              { icon: Sparkles, label: "Estética" },
+              { icon: PawPrint, label: "Pet Shops" },
+              { icon: Stethoscope, label: "Dentistas" },
+              { icon: Dumbbell, label: "Personal Trainers" },
+              { icon: Palette, label: "Tatuadores" },
+            ] as { icon: LucideIcon; label: string }[]).map(
               (seg) => (
-                <span key={seg} className="text-sm font-medium text-gray-600 bg-gray-50 px-4 py-2 rounded-full border border-gray-100">
-                  {seg}
+                <span key={seg.label} className="inline-flex items-center gap-1.5 text-sm font-medium text-gray-600 bg-gray-50 px-4 py-2 rounded-full border border-gray-100">
+                  <seg.icon className="h-3.5 w-3.5" /> {seg.label}
                 </span>
               )
             )}
@@ -342,7 +359,7 @@ export default function Home() {
             {segments.map((seg, i) => (
               <ViewportFadeIn key={seg.title} delay={i * 0.05} className="h-full">
                 <div className="rounded-2xl bg-white/[0.08] border border-white/10 p-6 text-center hover:bg-white/[0.12] transition-all duration-200 h-full flex flex-col items-center justify-center">
-                  <span className="text-3xl">{seg.emoji}</span>
+                  <span className="text-3xl"><seg.icon className="h-8 w-8 text-secondary" /></span>
                   <h3 className="font-heading text-sm font-semibold text-white mt-3 mb-1">
                     {seg.title}
                   </h3>

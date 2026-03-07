@@ -3,9 +3,9 @@
 import { useState, useCallback, useEffect } from "react";
 import Image from "next/image";
 import { formatCurrency, formatPhone } from "@/lib/utils";
-import { BUSINESS_TYPES, TIMEZONE, MAX_BOOKING_MONTHS_AHEAD } from "@/lib/constants";
+import { BUSINESS_TYPES, TIMEZONE, MAX_BOOKING_MONTHS_AHEAD, SERVICE_MODES, SERVICE_MODE_ICONS } from "@/lib/constants";
 import { createClient as createSupabaseClient } from "@/lib/supabase/client";
-import { Star, User, ChevronDown, ChevronLeft, ChevronRight, ArrowRight, Eye, EyeOff } from "lucide-react";
+import { Star, User, ChevronDown, ChevronLeft, ChevronRight, ArrowRight, Eye, EyeOff, MapPin, Phone, Instagram, ThumbsUp, Globe, Clock, Hourglass, Check, Building2, Home } from "lucide-react";
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -24,6 +24,7 @@ interface ProfessionalPublic {
   instagram?: string;
   facebook?: string;
   website?: string;
+  service_mode?: string;
   cancellation_policy_minutes: number;
   slot_interval_minutes: number;
 }
@@ -108,7 +109,7 @@ function BookingStepper({ step }: { step: number }) {
                     : "bg-gray-200 text-gray-400"
                 }`}
               >
-                {isDone ? "✓" : num}
+                {isDone ? <Check className="h-4 w-4" /> : num}
               </div>
               <span
                 className={`mt-1 hidden text-xs sm:block ${
@@ -135,21 +136,17 @@ function BookingStepper({ step }: { step: number }) {
 // ─── Service Card ─────────────────────────────────────────────────────────────
 
 const CATEGORY_LABELS: Record<string, string> = {
-  corte: "Corte",
-  barba: "Barba",
-  combo: "Combo",
-  coloracao: "Coloração",
-  tratamento: "Tratamento",
-  infantil: "Infantil",
   geral: "Geral",
 };
 
 function ServiceCard({
   service,
   onSelect,
+  categoryLabels,
 }: {
   service: ServicePublic;
   onSelect: () => void;
+  categoryLabels: Record<string, string>;
 }) {
   const [expanded, setExpanded] = useState(false);
   const [carouselIndex, setCarouselIndex] = useState(0);
@@ -199,15 +196,15 @@ function ServiceCard({
                   <p className="font-semibold text-foreground">{service.name}</p>
                   {service.category && service.category !== "geral" && (
                     <span className="inline-flex items-center rounded-full bg-blue-50 px-2 py-0.5 text-xs font-medium text-blue-600">
-                      {CATEGORY_LABELS[service.category] ?? service.category}
+                      {categoryLabels[service.category] ?? service.category}
                     </span>
                   )}
                 </div>
                 {!expanded && service.description && (
                   <p className="mt-1 text-xs text-gray-500 line-clamp-2">{service.description}</p>
                 )}
-                <p className="mt-1.5 text-sm text-gray-500">
-                  ⏱ {formatDuration(service.duration_minutes)}
+                <p className="mt-1.5 flex items-center gap-1 text-sm text-gray-500">
+                  <Clock className="h-3.5 w-3.5" /> {formatDuration(service.duration_minutes)}
                 </p>
               </div>
               <div className="flex flex-col items-end gap-1 shrink-0">
@@ -483,8 +480,8 @@ function BookingConfirmation({
   return (
     <div className="space-y-6 text-center">
       <div>
-        <div className="mx-auto mb-4 flex h-20 w-20 items-center justify-center rounded-full bg-amber-50 text-4xl">
-          ⏳
+        <div className="mx-auto mb-4 flex h-20 w-20 items-center justify-center rounded-full bg-amber-50">
+          <Hourglass className="h-10 w-10 text-amber-500" />
         </div>
         <h2 className="text-2xl font-bold text-foreground">
           Agendamento solicitado!
@@ -765,6 +762,13 @@ export default function BookingWizard({
   const [loadingSlots, setLoadingSlots] = useState(false);
   const [slotsError, setSlotsError] = useState("");
 
+  // Service mode & address
+  const [chosenServiceMode, setChosenServiceMode] = useState<string>("");
+  const [clientAddress, setClientAddress] = useState("");
+
+  // Dynamic category labels
+  const [dynamicCategoryLabels, setDynamicCategoryLabels] = useState<Record<string, string>>(CATEGORY_LABELS);
+
   // Form fields
   const [clientName, setClientName] = useState("");
   const [clientEmail, setClientEmail] = useState("");
@@ -801,36 +805,54 @@ export default function BookingWizard({
   } | null>(null);
   const [clientSessionLoading, setClientSessionLoading] = useState(true);
 
+  // Fetch dynamic category labels + client session in parallel
   useEffect(() => {
-    async function fetchClientSession() {
-      try {
-        const supabase = createSupabaseClient();
-        const {
-          data: { user },
-        } = await supabase.auth.getUser();
+    async function init() {
+      const categoriesPromise = fetch(`/api/service-categories?professional_id=${professional.id}`)
+        .then(async (res) => {
+          if (res.ok) {
+            const data = await res.json();
+            const labels: Record<string, string> = { geral: "Geral" };
+            for (const cat of data.categories ?? []) {
+              labels[cat.slug] = cat.name;
+            }
+            setDynamicCategoryLabels(labels);
+          }
+        })
+        .catch(() => {});
 
-        if (!user) {
+      const sessionPromise = (async () => {
+        try {
+          const supabase = createSupabaseClient();
+          const {
+            data: { user },
+          } = await supabase.auth.getUser();
+
+          if (!user) {
+            setClientSessionLoading(false);
+            return;
+          }
+
+          const res = await fetch("/api/client/profile");
+          if (res.ok) {
+            const data = await res.json();
+            const c = data.client;
+            setLoggedInClient({ name: c.name, email: c.email, phone: c.phone });
+            setClientName(c.name);
+            setClientEmail(c.email);
+            setClientPhone(c.phone ?? "");
+          }
+        } catch {
+          // ignore
+        } finally {
           setClientSessionLoading(false);
-          return;
         }
+      })();
 
-        const res = await fetch("/api/client/profile");
-        if (res.ok) {
-          const data = await res.json();
-          const c = data.client;
-          setLoggedInClient({ name: c.name, email: c.email, phone: c.phone });
-          setClientName(c.name);
-          setClientEmail(c.email);
-          setClientPhone(c.phone ?? "");
-        }
-      } catch {
-        // ignore
-      } finally {
-        setClientSessionLoading(false);
-      }
+      await Promise.all([categoriesPromise, sessionPromise]);
     }
-    fetchClientSession();
-  }, []);
+    init();
+  }, [professional.id]);
 
   const fetchSlots = useCallback(
     async (date: string, service: ServicePublic) => {
@@ -862,6 +884,15 @@ export default function BookingWizard({
     setSelectedDate("");
     setSelectedTime("");
     setSlots([]);
+
+    // Auto-set service mode for non-hybrid professionals
+    const mode = professional.service_mode || "presencial";
+    if (mode !== "hibrido") {
+      setChosenServiceMode(mode);
+    } else {
+      setChosenServiceMode("");
+    }
+
     setStep(2);
   }
 
@@ -1053,6 +1084,8 @@ export default function BookingWizard({
           client_email: clientEmail,
           client_phone: clientPhone || undefined,
           notes: notes || undefined,
+          service_mode: chosenServiceMode || undefined,
+          client_address: chosenServiceMode === "domicilio" && clientAddress ? clientAddress : undefined,
         }),
       });
 
@@ -1081,6 +1114,8 @@ export default function BookingWizard({
     setSelectedDate("");
     setSelectedTime("");
     setSlots([]);
+    setChosenServiceMode("");
+    setClientAddress("");
     if (loggedInClient) {
       setClientName(loggedInClient.name);
       setClientEmail(loggedInClient.email);
@@ -1200,10 +1235,10 @@ export default function BookingWizard({
 
             <div className="mt-3 flex flex-wrap gap-4 text-sm text-blue-200">
               {professional.address && (
-                <span>📍 {professional.address}</span>
+                <span className="flex items-center gap-1"><MapPin className="h-3.5 w-3.5" /> {professional.address}</span>
               )}
               {professional.phone && (
-                <span>📞 {formatPhone(professional.phone)}</span>
+                <span className="flex items-center gap-1"><Phone className="h-3.5 w-3.5" /> {formatPhone(professional.phone)}</span>
               )}
             </div>
 
@@ -1217,7 +1252,7 @@ export default function BookingWizard({
                     rel="noopener noreferrer"
                     className="flex items-center gap-1.5 rounded-lg bg-white/10 px-3 py-1.5 text-xs font-medium text-white hover:bg-white/20 transition-colors"
                   >
-                    📸 Instagram
+                    <Instagram className="h-3.5 w-3.5" /> Instagram
                   </a>
                 )}
                 {professional.facebook && (
@@ -1227,7 +1262,7 @@ export default function BookingWizard({
                     rel="noopener noreferrer"
                     className="flex items-center gap-1.5 rounded-lg bg-white/10 px-3 py-1.5 text-xs font-medium text-white hover:bg-white/20 transition-colors"
                   >
-                    👍 Facebook
+                    <ThumbsUp className="h-3.5 w-3.5" /> Facebook
                   </a>
                 )}
                 {professional.website && buildWebsiteUrl(professional.website) && (
@@ -1237,7 +1272,7 @@ export default function BookingWizard({
                     rel="noopener noreferrer"
                     className="flex items-center gap-1.5 rounded-lg bg-white/10 px-3 py-1.5 text-xs font-medium text-white hover:bg-white/20 transition-colors"
                   >
-                    🌐 Website
+                    <Globe className="h-3.5 w-3.5" /> Website
                   </a>
                 )}
               </div>
@@ -1267,6 +1302,7 @@ export default function BookingWizard({
                     key={service.id}
                     service={service}
                     onSelect={() => handleSelectService(service)}
+                    categoryLabels={dynamicCategoryLabels}
                   />
                 ))}
               </div>
@@ -1275,7 +1311,7 @@ export default function BookingWizard({
           </section>
         )}
 
-        {/* Step 2 — Choose Date */}
+        {/* Step 2 — Choose Date (+ mode for hybrid) */}
         {step === 2 && selectedService && (
           <section>
             <div className="mb-4 flex items-center gap-3">
@@ -1295,11 +1331,69 @@ export default function BookingWizard({
                 {selectedService.name}
               </span>
             </div>
-            <BookingCalendar
-              activeDaysOfWeek={activeDaysOfWeek}
-              blockedDates={blockedDates}
-              onSelectDate={handleSelectDate}
-            />
+
+            {/* Service mode selection for hybrid professionals */}
+            {professional.service_mode === "hibrido" && (
+              <div className="mb-4">
+                <p className="mb-2 text-sm font-medium text-foreground">Como deseja ser atendido?</p>
+                <div className="grid grid-cols-2 gap-3">
+                  {(["presencial", "domicilio"] as const).map((mode) => {
+                    const ModeIcon = mode === "presencial" ? Building2 : Home;
+                    const labels: Record<string, string> = { presencial: "Presencial", domicilio: "A domicílio" };
+                    const descs: Record<string, string> = {
+                      presencial: "Ir até o local",
+                      domicilio: "Atendimento em casa",
+                    };
+                    const isSelected = chosenServiceMode === mode;
+                    return (
+                      <button
+                        key={mode}
+                        type="button"
+                        onClick={() => setChosenServiceMode(mode)}
+                        className={`flex flex-col items-center gap-1 rounded-xl border-2 p-4 text-center transition-all ${
+                          isSelected
+                            ? "border-primary bg-primary/5 shadow-sm"
+                            : "border-gray-200 bg-white hover:border-gray-300"
+                        }`}
+                      >
+                        <span className="text-2xl"><ModeIcon className="h-6 w-6" /></span>
+                        <span className={`text-sm font-semibold ${isSelected ? "text-primary" : "text-foreground"}`}>
+                          {labels[mode]}
+                        </span>
+                        <span className="text-xs text-gray-500">{descs[mode]}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+                {chosenServiceMode === "domicilio" && (
+                  <div className="mt-3">
+                    <label className="mb-1 block text-sm font-medium text-foreground">
+                      Endereço de atendimento
+                    </label>
+                    <textarea
+                      value={clientAddress}
+                      onChange={(e) => setClientAddress(e.target.value)}
+                      placeholder="Rua, número, bairro, complemento…"
+                      rows={2}
+                      className="w-full resize-none rounded-xl border border-gray-200 px-4 py-3 text-sm outline-none transition-colors focus:border-primary focus:ring-1 focus:ring-primary"
+                    />
+                  </div>
+                )}
+              </div>
+            )}
+
+            {/* Show calendar only after mode is chosen (or non-hybrid) */}
+            {(professional.service_mode !== "hibrido" || chosenServiceMode) ? (
+              <BookingCalendar
+                activeDaysOfWeek={activeDaysOfWeek}
+                blockedDates={blockedDates}
+                onSelectDate={handleSelectDate}
+              />
+            ) : (
+              <p className="py-8 text-center text-sm text-gray-400">
+                Selecione o modo de atendimento acima para ver as datas disponíveis.
+              </p>
+            )}
           </section>
         )}
 
@@ -1371,6 +1465,21 @@ export default function BookingWizard({
                   <dt className="text-gray-500">Serviço</dt>
                   <dd className="font-medium text-foreground">{selectedService.name}</dd>
                 </div>
+                {chosenServiceMode && (
+                  <div className="flex justify-between">
+                    <dt className="text-gray-500">Atendimento</dt>
+                    <dd className="flex items-center gap-1 font-medium text-foreground">
+                      {(() => { const MI = SERVICE_MODE_ICONS[chosenServiceMode]; return MI ? <MI className="h-3.5 w-3.5" /> : null; })()}
+                      {chosenServiceMode === "presencial" ? "Presencial" : chosenServiceMode === "domicilio" ? "A domicílio" : chosenServiceMode}
+                    </dd>
+                  </div>
+                )}
+                {chosenServiceMode === "domicilio" && clientAddress && (
+                  <div className="flex justify-between">
+                    <dt className="text-gray-500">Endereço</dt>
+                    <dd className="font-medium text-foreground text-right max-w-[60%]">{clientAddress}</dd>
+                  </div>
+                )}
                 <div className="flex justify-between">
                   <dt className="text-gray-500">Data</dt>
                   <dd className="font-medium text-foreground">{formatDatePT(selectedDate)}</dd>
@@ -1522,7 +1631,7 @@ export default function BookingWizard({
                   <div className="space-y-4">
                     <div className="rounded-xl border border-green-200 bg-green-50 p-4">
                       <p className="text-sm font-medium text-green-800">
-                        {"\u{1F44B}"} Olá, {checkedClientName}!
+                        Olá, {checkedClientName}!
                       </p>
                       <p className="mt-1 text-xs text-green-600">
                         Encontramos sua conta. Digite sua senha para continuar.
@@ -1751,8 +1860,8 @@ export default function BookingWizard({
         <div className="mx-auto max-w-lg space-y-2">
           {(professional.address || professional.phone) && (
             <div className="flex flex-wrap justify-center gap-4 text-sm text-gray-500">
-              {professional.address && <span>📍 {professional.address}</span>}
-              {professional.phone && <span>📞 {formatPhone(professional.phone)}</span>}
+              {professional.address && <span className="flex items-center gap-1"><MapPin className="h-3.5 w-3.5" /> {professional.address}</span>}
+              {professional.phone && <span className="flex items-center gap-1"><Phone className="h-3.5 w-3.5" /> {formatPhone(professional.phone)}</span>}
             </div>
           )}
           <p className="text-xs text-gray-400">

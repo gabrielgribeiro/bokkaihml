@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import AdminGuard from "@/components/ui/admin-guard";
-import { Plus, Pencil, Trash2, AlertCircle, Scissors, Camera, X } from "lucide-react";
+import { Plus, Pencil, Trash2, AlertCircle, Scissors, Camera, X, Tag } from "lucide-react";
 import Image from "next/image";
 import { Service } from "@/types";
 import { formatCurrency } from "@/lib/utils";
@@ -37,19 +37,10 @@ function Switch({ checked, onChange, disabled }: { checked: boolean; onChange: (
 
 const DURATION_OPTIONS = [15, 30, 45, 60, 90, 120];
 
-const CATEGORY_OPTIONS = [
-  { value: "corte", label: "Corte" },
-  { value: "barba", label: "Barba" },
-  { value: "combo", label: "Combo" },
-  { value: "coloracao", label: "Coloração" },
-  { value: "tratamento", label: "Tratamento" },
-  { value: "infantil", label: "Infantil" },
-  { value: "geral", label: "Geral / Outros" },
-];
-
-const CATEGORY_LABELS: Record<string, string> = Object.fromEntries(
-  CATEGORY_OPTIONS.map(({ value, label }) => [value, label])
-);
+interface CategoryOption {
+  value: string;
+  label: string;
+}
 
 interface ServiceFormData {
   name: string;
@@ -65,11 +56,13 @@ interface ServiceFormData {
 function ServiceModal({
   service,
   professionalId,
+  categoryOptions,
   onClose,
   onSave,
 }: {
   service: Service | null;
   professionalId: string | null;
+  categoryOptions: CategoryOption[];
   onClose: () => void;
   onSave: (data: ServiceFormData) => Promise<void>;
 }) {
@@ -287,7 +280,8 @@ function ServiceModal({
               onChange={(e) => setForm({ ...form, category: e.target.value })}
               className="h-10 w-full rounded-xl border border-gray-300 px-3 text-sm focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/30 bg-white"
             >
-              {CATEGORY_OPTIONS.map((opt) => (
+              <option value="geral">Geral / Outros</option>
+              {categoryOptions.map((opt) => (
                 <option key={opt.value} value={opt.value}>
                   {opt.label}
                 </option>
@@ -375,24 +369,56 @@ export default function ServicesPage() {
   const [deletingService, setDeletingService] = useState<Service | null>(null);
   const [deleting, setDeleting] = useState(false);
   const [togglingId, setTogglingId] = useState<string | null>(null);
+  const [categoryOptions, setCategoryOptions] = useState<CategoryOption[]>([]);
+  const [categoryLabels, setCategoryLabels] = useState<Record<string, string>>({});
+  const [categoryIdBySlug, setCategoryIdBySlug] = useState<Record<string, string>>({});
+  const [newCategoryName, setNewCategoryName] = useState("");
+  const [addingCategory, setAddingCategory] = useState(false);
+  const [showCategoryManager, setShowCategoryManager] = useState(false);
+
+  const fetchCategories = useCallback(async () => {
+    try {
+      const res = await fetch("/api/service-categories");
+      if (res.ok) {
+        const json = await res.json();
+        const rawCats = json.categories ?? [];
+        const cats = rawCats.map((c: { slug: string; name: string }) => ({
+          value: c.slug,
+          label: c.name,
+        }));
+        setCategoryOptions(cats);
+        const labels: Record<string, string> = { geral: "Geral / Outros" };
+        const ids: Record<string, string> = {};
+        for (const c of rawCats) {
+          labels[c.slug] = c.name;
+          ids[c.slug] = c.id;
+        }
+        setCategoryLabels(labels);
+        setCategoryIdBySlug(ids);
+      }
+    } catch {
+      // fallback
+    }
+  }, []);
 
   const fetchServices = useCallback(async () => {
     setLoading(true);
     try {
-      // Fetch professional ID if not yet known
-      if (!professionalId) {
-        const profRes = await fetch("/api/professionals");
-        if (profRes.ok) {
-          const profJson = await profRes.json();
-          if (profJson.professional) {
-            setProfessionalId(profJson.professional.id);
-          }
+      // Parallel fetch professional ID + services
+      const [profRes, servicesRes] = await Promise.all([
+        !professionalId ? fetch("/api/professionals") : Promise.resolve(null),
+        fetch("/api/services"),
+      ]);
+
+      if (profRes && profRes.ok) {
+        const profJson = await profRes.json();
+        if (profJson.professional) {
+          setProfessionalId(profJson.professional.id);
         }
       }
 
-      const res = await fetch("/api/services");
-      const json = await res.json();
-      if (res.ok) {
+      if (servicesRes.ok) {
+        const json = await servicesRes.json();
         const list: Service[] = json.services ?? [];
         setServices(list);
       }
@@ -403,7 +429,8 @@ export default function ServicesPage() {
 
   useEffect(() => {
     fetchServices();
-  }, [fetchServices]);
+    fetchCategories();
+  }, [fetchServices, fetchCategories]);
 
   async function handleSave(formData: ServiceFormData) {
     const price_cents = Math.round(parseFloat(formData.price_reais || "0") * 100);
@@ -488,24 +515,152 @@ export default function ServicesPage() {
     setEditingService(null);
   }
 
+  function slugifyCategory(text: string): string {
+    return text
+      .toLowerCase()
+      .normalize("NFD")
+      .replace(/[\u0300-\u036f]/g, "")
+      .replace(/[^a-z0-9\s-]/g, "")
+      .trim()
+      .replace(/\s+/g, "-")
+      .replace(/-+/g, "-");
+  }
+
+  async function handleAddCategory() {
+    const name = newCategoryName.trim();
+    if (!name) return;
+    const slug = slugifyCategory(name);
+    if (!slug) return;
+
+    setAddingCategory(true);
+    try {
+      const res = await fetch("/api/service-categories", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ name, slug }),
+      });
+      if (res.ok) {
+        setNewCategoryName("");
+        await fetchCategories();
+        toast.success("Categoria criada!");
+      } else {
+        const json = await res.json();
+        toast.error(json.error ?? "Erro ao criar categoria.");
+      }
+    } catch {
+      toast.error("Erro ao criar categoria.");
+    } finally {
+      setAddingCategory(false);
+    }
+  }
+
+  async function handleDeleteCategory(slug: string) {
+    try {
+      const catId = categoryIdBySlug[slug];
+      if (!catId) return;
+
+      const res = await fetch("/api/service-categories", {
+        method: "DELETE",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id: catId }),
+      });
+      if (res.ok) {
+        await fetchCategories();
+        toast.success("Categoria excluída!");
+      } else {
+        const json = await res.json();
+        toast.error(json.error ?? "Erro ao excluir categoria.");
+      }
+    } catch {
+      toast.error("Erro ao excluir categoria.");
+    }
+  }
+
   return (
     <AdminGuard>
     <div className="p-6 md:p-8 max-w-6xl mx-auto">
-      <div className="flex items-center justify-between mb-8">
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-8">
         <div>
           <h1 className="font-heading text-2xl font-bold text-foreground">Serviços</h1>
           <p className="mt-1 text-sm text-gray-500">
             Gerencie os serviços oferecidos no seu negócio.
           </p>
         </div>
-        <button
-          onClick={handleNewService}
-          className="flex items-center gap-2 rounded-xl bg-primary px-4 py-2.5 text-sm font-semibold text-white hover:bg-primary/90 transition-colors shadow-sm hover:shadow-md"
-        >
-          <Plus className="h-4 w-4" />
-          Novo Serviço
-        </button>
+        <div className="flex items-center gap-2">
+          <button
+            onClick={() => setShowCategoryManager(!showCategoryManager)}
+            className="flex items-center gap-2 rounded-xl border border-gray-300 px-4 py-2.5 text-sm font-medium text-gray-700 hover:bg-gray-50 transition-colors"
+          >
+            <Tag className="h-4 w-4" />
+            Categorias
+          </button>
+          <button
+            onClick={handleNewService}
+            className="flex items-center gap-2 rounded-xl bg-primary px-4 py-2.5 text-sm font-semibold text-white hover:bg-primary/90 transition-colors shadow-sm hover:shadow-md"
+          >
+            <Plus className="h-4 w-4" />
+            Novo Serviço
+          </button>
+        </div>
       </div>
+
+      {/* Category Manager */}
+      {showCategoryManager && (
+        <div className="mb-6 rounded-2xl border border-gray-100 bg-white shadow-sm p-5">
+          <h3 className="font-heading text-sm font-semibold text-foreground mb-3">
+            Categorias de Serviço
+          </h3>
+          <p className="text-xs text-gray-400 mb-4">
+            Gerencie as categorias disponíveis para seus serviços.
+          </p>
+
+          <div className="flex flex-wrap gap-2 mb-4">
+            {categoryOptions.map((cat) => (
+              <div
+                key={cat.value}
+                className="group flex items-center gap-1.5 rounded-full bg-blue-50 px-3 py-1.5 text-xs font-medium text-blue-600"
+              >
+                {cat.label}
+                <button
+                  type="button"
+                  onClick={() => handleDeleteCategory(cat.value)}
+                  className="text-blue-400 hover:text-red-500 transition-colors opacity-0 group-hover:opacity-100"
+                >
+                  <X className="h-3 w-3" />
+                </button>
+              </div>
+            ))}
+            {categoryOptions.length === 0 && (
+              <p className="text-xs text-gray-400">Nenhuma categoria criada ainda.</p>
+            )}
+          </div>
+
+          <div className="flex gap-2">
+            <input
+              type="text"
+              value={newCategoryName}
+              onChange={(e) => setNewCategoryName(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") {
+                  e.preventDefault();
+                  handleAddCategory();
+                }
+              }}
+              placeholder="Nova categoria..."
+              className="flex-1 h-9 rounded-xl border border-gray-300 px-3 text-sm focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/30"
+            />
+            <button
+              type="button"
+              onClick={handleAddCategory}
+              disabled={addingCategory || !newCategoryName.trim()}
+              className="flex items-center gap-1.5 rounded-xl bg-secondary px-3 py-2 text-xs font-semibold text-white hover:bg-secondary/90 disabled:opacity-50 transition-colors"
+            >
+              <Plus className="h-3.5 w-3.5" />
+              Adicionar
+            </button>
+          </div>
+        </div>
+      )}
 
       <div className="rounded-2xl border border-gray-100 bg-white shadow-sm">
         {loading ? (
@@ -580,7 +735,7 @@ export default function ServicesPage() {
                       </td>
                       <td className="px-6 py-4">
                         <span className="inline-flex items-center rounded-full bg-blue-50 px-2.5 py-0.5 text-xs font-medium text-blue-700">
-                          {CATEGORY_LABELS[service.category ?? "geral"] ?? service.category ?? "Geral"}
+                          {categoryLabels[service.category ?? "geral"] ?? service.category ?? "Geral"}
                         </span>
                       </td>
                       <td className="px-6 py-4 text-gray-500">{service.duration_minutes} min</td>
@@ -646,7 +801,7 @@ export default function ServicesPage() {
                         <div>
                           <p className="font-medium text-foreground">{service.name}</p>
                           <p className="text-xs text-gray-400 mt-0.5">
-                            {CATEGORY_LABELS[service.category ?? "geral"] ?? "Geral"} · {service.duration_minutes} min
+                            {categoryLabels[service.category ?? "geral"] ?? service.category ?? "Geral"} · {service.duration_minutes} min
                           </p>
                         </div>
                         <p className="font-semibold text-foreground text-sm shrink-0">
@@ -697,6 +852,7 @@ export default function ServicesPage() {
         <ServiceModal
           service={editingService}
           professionalId={professionalId}
+          categoryOptions={categoryOptions}
           onClose={handleCloseModal}
           onSave={handleSave}
         />

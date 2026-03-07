@@ -8,11 +8,12 @@ CREATE TABLE professionals (
   name TEXT NOT NULL,
   business_name TEXT NOT NULL,
   slug TEXT UNIQUE NOT NULL,
-  business_type TEXT NOT NULL CHECK (business_type IN ('barbershop', 'clinic', 'personal_trainer', 'other')),
+  business_type TEXT NOT NULL CHECK (business_type IN ('barbershop', 'aesthetics', 'petshop', 'dentist', 'personal_trainer', 'tattoo', 'therapist', 'photographer', 'other')),
   description TEXT,
   logo_url TEXT,
   address TEXT,
   phone TEXT,
+  service_mode TEXT NOT NULL DEFAULT 'presencial' CHECK (service_mode IN ('presencial', 'domicilio', 'hibrido')),
   cancellation_policy_minutes INTEGER NOT NULL DEFAULT 60,
   slot_interval_minutes INTEGER NOT NULL DEFAULT 30 CHECK (slot_interval_minutes IN (15, 30, 45, 60)),
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
@@ -65,6 +66,8 @@ CREATE TABLE appointments (
   cancelled_at TIMESTAMPTZ,
   cancellation_reason TEXT,
   notes TEXT,
+  service_mode TEXT DEFAULT 'presencial',
+  client_address TEXT,
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
@@ -84,6 +87,17 @@ CREATE TABLE teams (
   slug TEXT UNIQUE NOT NULL,
   owner_id UUID NOT NULL REFERENCES professionals(id) ON DELETE CASCADE,
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+-- Service categories table
+CREATE TABLE service_categories (
+  id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+  professional_id UUID NOT NULL REFERENCES professionals(id) ON DELETE CASCADE,
+  name TEXT NOT NULL,
+  slug TEXT NOT NULL,
+  sort_order INTEGER NOT NULL DEFAULT 0,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  UNIQUE(professional_id, slug)
 );
 
 -- Team members table
@@ -107,6 +121,7 @@ CREATE INDEX idx_teams_owner ON teams(owner_id);
 CREATE INDEX idx_teams_slug ON teams(slug);
 CREATE INDEX idx_team_members_team ON team_members(team_id);
 CREATE INDEX idx_team_members_professional ON team_members(professional_id);
+CREATE INDEX idx_service_categories_professional ON service_categories(professional_id);
 
 -- Row Level Security
 ALTER TABLE professionals ENABLE ROW LEVEL SECURITY;
@@ -117,6 +132,7 @@ ALTER TABLE clients ENABLE ROW LEVEL SECURITY;
 ALTER TABLE blocked_dates ENABLE ROW LEVEL SECURITY;
 ALTER TABLE teams ENABLE ROW LEVEL SECURITY;
 ALTER TABLE team_members ENABLE ROW LEVEL SECURITY;
+ALTER TABLE service_categories ENABLE ROW LEVEL SECURITY;
 
 -- RLS Policies
 -- Professionals: users can only access their own record
@@ -205,3 +221,10 @@ CREATE POLICY "team_members_delete_owner" ON team_members
       WHERE id = team_members.team_id AND owner_id::text = auth.uid()::text
     )
   );
+
+-- Service categories: publicly readable, professionals manage their own
+CREATE POLICY "service_categories_select" ON service_categories
+  FOR SELECT USING (TRUE);
+
+CREATE POLICY "service_categories_manage_own" ON service_categories
+  FOR ALL USING (auth.uid()::text = professional_id::text);

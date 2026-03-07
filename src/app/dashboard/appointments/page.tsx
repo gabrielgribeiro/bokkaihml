@@ -180,11 +180,14 @@ function AppointmentFilters({
   filters,
   services,
   onChange,
+  onSearchChange,
 }: {
   filters: Filters;
   services: ServiceOption[];
   onChange: (f: Partial<Filters>) => void;
+  onSearchChange?: (value: string) => void;
 }) {
+  const [searchInput, setSearchInput] = useState(filters.search);
   return (
     <div className="space-y-4">
       {/* Status tabs */}
@@ -239,18 +242,22 @@ function AppointmentFilters({
         <input
           type="text"
           placeholder="Buscar por cliente…"
-          value={filters.search}
-          onChange={(e) => onChange({ search: e.target.value })}
+          value={searchInput}
+          onChange={(e) => {
+            setSearchInput(e.target.value);
+            if (onSearchChange) onSearchChange(e.target.value);
+          }}
           className="min-w-[180px] rounded-md border border-gray-300 px-3 py-1.5 text-sm focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary"
         />
         {(filters.date_from ||
           filters.date_to ||
           filters.service_id ||
-          filters.search) && (
+          searchInput) && (
           <button
-            onClick={() =>
-              onChange({ date_from: "", date_to: "", service_id: "", search: "" })
-            }
+            onClick={() => {
+              setSearchInput("");
+              onChange({ date_from: "", date_to: "", service_id: "", search: "" });
+            }}
             className="text-xs font-medium text-gray-500 hover:text-gray-800 underline"
           >
             Limpar filtros
@@ -1078,6 +1085,7 @@ export default function AppointmentsPage() {
   const [loading, setLoading] = useState(true);
   const [stats, setStats] = useState<Stats | null>(null);
   const [services, setServices] = useState<ServiceOption[]>([]);
+  const searchDebounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [slug, setSlug] = useState("");
   const [businessName, setBusinessName] = useState("");
   const [filters, setFilters] = useState<Filters>(DEFAULT_FILTERS);
@@ -1155,7 +1163,15 @@ export default function AppointmentsPage() {
 
   function handleFilterChange(partial: Partial<Filters>) {
     setFilters((prev) => ({ ...prev, ...partial }));
-    setOffset(0); // reset to first page on filter change
+    setOffset(0);
+  }
+
+  // Debounced search: separate from filters to avoid API call per keystroke
+  function handleSearchChange(value: string) {
+    if (searchDebounceRef.current) clearTimeout(searchDebounceRef.current);
+    searchDebounceRef.current = setTimeout(() => {
+      handleFilterChange({ search: value });
+    }, 300);
   }
 
   async function handleConfirm(appt: AppointmentItem) {
@@ -1306,6 +1322,7 @@ export default function AppointmentsPage() {
           filters={filters}
           services={services}
           onChange={handleFilterChange}
+          onSearchChange={handleSearchChange}
         />
 
         <AppointmentTable

@@ -115,6 +115,8 @@ export async function POST(request: NextRequest) {
       client_email,
       client_phone,
       notes,
+      service_mode,
+      client_address,
     } = await request.json();
 
     if (
@@ -242,6 +244,8 @@ export async function POST(request: NextRequest) {
         status: "pending",
         notes: notes ?? null,
         price_cents: service.price_cents,
+        service_mode: service_mode || "presencial",
+        client_address: client_address || null,
       })
       .select()
       .single();
