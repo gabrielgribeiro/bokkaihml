@@ -344,7 +344,7 @@ function ActionsDropdown({ actions }: { actions: ActionOption[] }) {
                 key={action.label}
                 onClick={() => {
                   setOpen(false);
-                  action.onClick();
+                  action.onClick?.();
                 }}
                 className={`flex w-full items-center gap-2.5 px-3 py-2 text-sm font-medium transition-colors hover:bg-gray-50 ${action.color}`}
               >
