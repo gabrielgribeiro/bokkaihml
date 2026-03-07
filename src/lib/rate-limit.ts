@@ -1,6 +1,8 @@
 // Simple in-memory rate limiter for API routes
-// Uses a Map with automatic cleanup to prevent memory leaks
-// For production at scale, consider switching to @upstash/ratelimit with Redis
+// ⚠️ WARNING: This rate limiter uses in-memory storage which does NOT persist
+// across serverless function invocations. In production on Vercel, each request
+// may hit a different instance, making this rate limiter less effective.
+// For production at scale, consider switching to @upstash/ratelimit with Redis.
 
 interface RateLimitEntry {
   count: number;
@@ -8,6 +10,9 @@ interface RateLimitEntry {
 }
 
 const rateLimitMap = new Map<string, RateLimitEntry>();
+
+// Log warning once in development about serverless limitations
+let hasLoggedWarning = false;
 
 // Lazy cleanup: remove expired entries on each rateLimit() call to avoid
 // accumulating stale intervals across serverless cold starts.
@@ -19,7 +24,7 @@ function cleanupExpired(now: number): void {
   }
 }
 
-interface RateLimitOptions {
+export interface RateLimitOptions {
   /** Max number of requests allowed in the window */
   limit: number;
   /** Window duration in seconds */
@@ -39,6 +44,14 @@ export function rateLimit(
 ): RateLimitResult {
   const now = Date.now();
   const windowMs = options.windowInSeconds * 1000;
+
+  // Log warning about serverless limitations (once per cold start)
+  if (!hasLoggedWarning && process.env.NODE_ENV === "production") {
+    console.warn(
+      "[rate-limit] Using in-memory rate limiter. For better protection in serverless environments, consider using @upstash/ratelimit with Redis."
+    );
+    hasLoggedWarning = true;
+  }
 
   // Lazily remove stale entries to prevent unbounded map growth
   cleanupExpired(now);

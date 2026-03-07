@@ -1,9 +1,15 @@
 /** @type {import('next').NextConfig} */
 
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL ?? "";
-const supabaseHostname = supabaseUrl
-  ? new URL(supabaseUrl).hostname
-  : "";
+let supabaseHostname = "";
+
+try {
+  if (supabaseUrl) {
+    supabaseHostname = new URL(supabaseUrl).hostname;
+  }
+} catch {
+  console.warn("[next.config] Invalid NEXT_PUBLIC_SUPABASE_URL, skipping image hostname config.");
+}
 
 const nextConfig = {
   images: {

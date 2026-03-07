@@ -1,7 +1,7 @@
 import { type NextRequest, NextResponse } from "next/server";
 import { updateSession } from "@/lib/supabase/middleware";
 import { createServerClient } from "@supabase/ssr";
-import { rateLimit, getClientIp, RATE_LIMITS } from "@/lib/rate-limit";
+import { rateLimit, getClientIp, RATE_LIMITS, type RateLimitOptions } from "@/lib/rate-limit";
 
 /** Returns a 429 JSON response with rate-limit headers */
 function rateLimitedResponse(
@@ -66,7 +66,7 @@ export async function middleware(request: NextRequest) {
       // Cron routes use API key auth — skip rate limiting
       if (!pathname.startsWith("/api/cron/")) {
         const ip = getClientIp(request);
-        let options = RATE_LIMITS.api;
+        let options: RateLimitOptions = RATE_LIMITS.api;
 
         if (pathname.startsWith("/api/auth/")) {
           options = RATE_LIMITS.auth;
