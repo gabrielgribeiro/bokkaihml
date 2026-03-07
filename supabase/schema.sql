@@ -164,15 +164,9 @@ CREATE POLICY "blocked_dates_select" ON blocked_dates
 CREATE POLICY "blocked_dates_manage_own" ON blocked_dates
   FOR ALL USING (auth.uid()::text = professional_id::text);
 
--- Teams: owner can manage, members can view
-CREATE POLICY "teams_select_member" ON teams
-  FOR SELECT USING (
-    auth.uid()::text = owner_id::text OR
-    EXISTS (
-      SELECT 1 FROM team_members
-      WHERE team_id = teams.id AND professional_id::text = auth.uid()::text
-    )
-  );
+-- Teams: owner can manage; publicly readable (for slug-based booking pages)
+CREATE POLICY "teams_public_select" ON teams
+  FOR SELECT USING (TRUE);
 
 CREATE POLICY "teams_insert_own" ON teams
   FOR INSERT WITH CHECK (auth.uid()::text = owner_id::text);
@@ -182,10 +176,6 @@ CREATE POLICY "teams_update_own" ON teams
 
 CREATE POLICY "teams_delete_own" ON teams
   FOR DELETE USING (auth.uid()::text = owner_id::text);
-
--- Also allow public read on teams (for slug-based booking page)
-CREATE POLICY "teams_public_select" ON teams
-  FOR SELECT USING (TRUE);
 
 -- Team members: owner can manage, members can see their own team
 CREATE POLICY "team_members_select" ON team_members

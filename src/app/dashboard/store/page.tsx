@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
+import AdminGuard from "@/components/ui/admin-guard";
 import {
   Camera,
   Globe,
@@ -376,6 +377,7 @@ export default function StorePage() {
     : null;
 
   return (
+    <AdminGuard>
     <div className="p-6 md:p-8 max-w-4xl mx-auto">
       {/* Header */}
       <FadeIn>
@@ -578,5 +580,6 @@ export default function StorePage() {
         </FadeIn>
       </form>
     </div>
+    </AdminGuard>
   );
 }

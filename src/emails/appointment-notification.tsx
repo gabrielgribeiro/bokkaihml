@@ -3,7 +3,6 @@ import {
   Button,
   Container,
   Head,
-  Hr,
   Html,
   Preview,
   Section,
@@ -36,74 +35,78 @@ export default function AppointmentNotification({
       <Preview>Novo agendamento recebido! 📅</Preview>
       <Body style={bodyStyle}>
         <Container style={containerStyle}>
-          {/* Header */}
           <Section style={headerStyle}>
             <Text style={logoStyle}>Bokkai</Text>
             <Text style={headerSubStyle}>Sistema de Agendamento</Text>
           </Section>
 
-          {/* Content */}
-          <Section style={sectionStyle}>
+          <Section style={contentStyle}>
             <Text style={titleStyle}>🎉 Novo agendamento recebido!</Text>
             <Text style={textStyle}>
               Um novo agendamento foi criado. Veja os detalhes abaixo:
             </Text>
-          </Section>
 
-          {/* Client Card */}
-          <Section style={cardStyle}>
-            <Text style={cardTitleStyle}>👤 Dados do Cliente</Text>
-            <Hr style={hrStyle} />
-            <table style={{ width: "100%", borderCollapse: "collapse" }}>
+            <Text style={sectionTitleStyle}>👤 Dados do Cliente</Text>
+            <table
+              width="100%"
+              cellPadding="0"
+              cellSpacing="0"
+              style={detailsTableStyle}
+            >
               <tbody>
                 <tr>
-                  <td style={labelStyle}>Nome</td>
-                  <td style={valueStyle}>{clientName}</td>
+                  <td style={labelCellStyle}>Nome</td>
+                  <td style={valueCellStyle}>{clientName}</td>
                 </tr>
                 <tr>
-                  <td style={labelStyle}>E-mail</td>
-                  <td style={valueStyle}>{clientEmail}</td>
+                  <td style={labelCellStyle}>E-mail</td>
+                  <td style={valueCellStyle}>{clientEmail}</td>
                 </tr>
                 <tr>
-                  <td style={labelStyle}>Telefone</td>
-                  <td style={valueStyle}>{clientPhone ?? "Não informado"}</td>
+                  <td style={labelCellStyle}>Telefone</td>
+                  <td style={valueCellStyle}>
+                    {clientPhone ?? "Não informado"}
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+
+            <Text style={sectionTitleStyle}>📋 Detalhes do Agendamento</Text>
+            <table
+              width="100%"
+              cellPadding="0"
+              cellSpacing="0"
+              style={detailsTableStyle}
+            >
+              <tbody>
+                <tr>
+                  <td style={labelCellStyle}>Serviço</td>
+                  <td style={valueCellStyle}>{serviceName}</td>
+                </tr>
+                <tr>
+                  <td style={labelCellStyle}>Data</td>
+                  <td style={valueCellStyle}>{date}</td>
+                </tr>
+                <tr>
+                  <td style={labelCellStyle}>Horário</td>
+                  <td style={valueCellStyle}>{time}</td>
+                </tr>
+              </tbody>
+            </table>
+
+            <table width="100%" cellPadding="0" cellSpacing="0">
+              <tbody>
+                <tr>
+                  <td align="center" style={{ padding: "8px 0 0" }}>
+                    <Button href={dashboardUrl} style={buttonStyle}>
+                      Ver no Dashboard →
+                    </Button>
+                  </td>
                 </tr>
               </tbody>
             </table>
           </Section>
 
-          {/* Appointment Card */}
-          <Section style={{ ...cardStyle, marginTop: "12px" }}>
-            <Text style={cardTitleStyle}>📋 Detalhes do Agendamento</Text>
-            <Hr style={hrStyle} />
-            <table style={{ width: "100%", borderCollapse: "collapse" }}>
-              <tbody>
-                <tr>
-                  <td style={labelStyle}>Serviço</td>
-                  <td style={valueStyle}>{serviceName}</td>
-                </tr>
-                <tr>
-                  <td style={labelStyle}>Data</td>
-                  <td style={valueStyle}>{date}</td>
-                </tr>
-                <tr>
-                  <td style={labelStyle}>Horário</td>
-                  <td style={valueStyle}>{time}</td>
-                </tr>
-              </tbody>
-            </table>
-          </Section>
-
-          {/* CTA */}
-          <Section style={{ textAlign: "center", margin: "24px 0" }}>
-            <Button href={dashboardUrl} style={buttonStyle}>
-              Ver no Dashboard →
-            </Button>
-          </Section>
-
-          <Hr style={hrStyle} />
-
-          {/* Footer */}
           <Section style={footerStyle}>
             <Text style={footerTextStyle}>
               Powered by Bokkai | bokkai.com.br
@@ -120,20 +123,19 @@ const bodyStyle: React.CSSProperties = {
   fontFamily:
     '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif',
   margin: 0,
-  padding: 0,
+  padding: "20px 0",
 };
 
 const containerStyle: React.CSSProperties = {
+  backgroundColor: "#ffffff",
   margin: "0 auto",
-  padding: "20px 0 48px",
   maxWidth: "560px",
 };
 
 const headerStyle: React.CSSProperties = {
   backgroundColor: "#1E3A5F",
-  borderRadius: "8px 8px 0 0",
   padding: "24px 32px",
-  textAlign: "center",
+  textAlign: "center" as const,
 };
 
 const logoStyle: React.CSSProperties = {
@@ -149,9 +151,8 @@ const headerSubStyle: React.CSSProperties = {
   margin: "4px 0 0",
 };
 
-const sectionStyle: React.CSSProperties = {
-  backgroundColor: "#ffffff",
-  padding: "24px 32px",
+const contentStyle: React.CSSProperties = {
+  padding: "28px 32px",
 };
 
 const titleStyle: React.CSSProperties = {
@@ -165,60 +166,54 @@ const textStyle: React.CSSProperties = {
   color: "#4B5563",
   fontSize: "15px",
   lineHeight: "1.6",
-  margin: "0",
+  margin: "0 0 20px",
 };
 
-const cardStyle: React.CSSProperties = {
-  backgroundColor: "#ffffff",
-  border: "1px solid #E5E7EB",
-  borderLeft: "4px solid #00C9A7",
-  borderRadius: "8px",
-  margin: "0 32px",
-  padding: "20px 24px",
-};
-
-const cardTitleStyle: React.CSSProperties = {
+const sectionTitleStyle: React.CSSProperties = {
   color: "#1E3A5F",
-  fontSize: "15px",
+  fontSize: "14px",
   fontWeight: "600",
-  margin: "0 0 12px",
+  margin: "0 0 8px",
 };
 
-const labelStyle: React.CSSProperties = {
+const detailsTableStyle: React.CSSProperties = {
+  borderLeft: "4px solid #00C9A7",
+  backgroundColor: "#F9FAFB",
+  padding: "16px",
+  marginBottom: "20px",
+};
+
+const labelCellStyle: React.CSSProperties = {
   color: "#6B7280",
   fontSize: "13px",
   fontWeight: "500",
-  paddingBottom: "8px",
-  paddingRight: "16px",
-  width: "120px",
+  padding: "6px 16px 6px 0",
+  verticalAlign: "top",
+  whiteSpace: "nowrap",
 };
 
-const valueStyle: React.CSSProperties = {
+const valueCellStyle: React.CSSProperties = {
   color: "#1A1A2E",
   fontSize: "13px",
-  paddingBottom: "8px",
+  fontWeight: "600",
+  padding: "6px 0",
+  verticalAlign: "top",
 };
 
 const buttonStyle: React.CSSProperties = {
   backgroundColor: "#00C9A7",
-  borderRadius: "6px",
   color: "#ffffff",
   fontSize: "14px",
   fontWeight: "600",
-  padding: "12px 24px",
+  padding: "12px 28px",
   textDecoration: "none",
-};
-
-const hrStyle: React.CSSProperties = {
-  borderColor: "#E5E7EB",
-  margin: "12px 0",
+  display: "inline-block",
 };
 
 const footerStyle: React.CSSProperties = {
   backgroundColor: "#F3F4F6",
-  borderRadius: "0 0 8px 8px",
   padding: "16px 32px",
-  textAlign: "center",
+  textAlign: "center" as const,
 };
 
 const footerTextStyle: React.CSSProperties = {

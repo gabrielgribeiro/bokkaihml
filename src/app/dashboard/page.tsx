@@ -4,7 +4,7 @@ import { APP_URL, UPCOMING_APPOINTMENTS_LIMIT } from "@/lib/constants";
 import CopyLinkButton from "./CopyLinkButton";
 import AnalyticsSection from "./AnalyticsSection";
 import { formatCurrency } from "@/lib/utils";
-import { Scissors, Calendar, TrendingUp, Link2, ArrowRight, Clock, Star } from "lucide-react";
+import { Scissors, Calendar, TrendingUp, Link2, ArrowRight, Clock, Star, Users } from "lucide-react";
 
 interface UpcomingAppointment {
   id: string;
@@ -21,6 +21,17 @@ async function getDashboardData() {
   } = await supabase.auth.getUser();
 
   if (!user) return null;
+
+  // Check team membership role
+  const { data: membership } = await supabase
+    .from("team_members")
+    .select("role, accepted_at")
+    .eq("professional_id", user.id)
+    .not("accepted_at", "is", null)
+    .limit(1)
+    .maybeSingle();
+
+  const teamRole = (membership?.role as string) ?? null;
 
   const today = new Date().toLocaleDateString("en-CA", {
     timeZone: "America/Sao_Paulo",
@@ -96,7 +107,20 @@ async function getDashboardData() {
       ? reviews!.reduce((sum, r) => sum + (r.rating as number), 0) / totalReviews
       : 0;
 
+  // Member-specific: count unique clients served
+  let uniqueClientsServed = 0;
+  if (teamRole === "member") {
+    const { data: clientIds } = await supabase
+      .from("appointments")
+      .select("client_id")
+      .eq("professional_id", user.id)
+      .in("status", ["confirmed", "completed"]);
+    const unique = new Set((clientIds ?? []).map((a) => a.client_id));
+    uniqueClientsServed = unique.size;
+  }
+
   return {
+    teamRole,
     totalServices,
     activeServices,
     slug,
@@ -105,6 +129,7 @@ async function getDashboardData() {
     revenueMonth,
     averageRating,
     totalReviews,
+    uniqueClientsServed,
   };
 }
 
@@ -120,7 +145,139 @@ function formatAppointmentDate(dateStr: string): string {
 export default async function DashboardPage() {
   const data = await getDashboardData();
 
+  const isMember = data?.teamRole === "member";
   const profileUrl = data?.slug ? `${APP_URL}/${data.slug}` : null;
+
+  // ── Member simplified dashboard ──────────────────────────────────────────
+  if (isMember) {
+    const memberCards = [
+      {
+        title: "Faturamento do mês",
+        value: data != null ? formatCurrency(data.revenueMonth) : "—",
+        sub: "confirmados + concluídos",
+        icon: TrendingUp,
+        color: "bg-purple-50 text-purple-600",
+      },
+      {
+        title: "Agendamentos hoje",
+        value: data?.appointmentsToday ?? 0,
+        sub: "confirmados",
+        icon: Calendar,
+        color: "bg-emerald-50 text-emerald-600",
+      },
+      {
+        title: "Avaliação",
+        value:
+          data != null && data.totalReviews > 0
+            ? `${data.averageRating.toFixed(2)}/5`
+            : "—",
+        sub:
+          data != null && data.totalReviews > 0
+            ? `${data.totalReviews} avaliação${data.totalReviews !== 1 ? "ões" : ""}`
+            : "sem avaliações",
+        icon: Star,
+        color: "bg-amber-50 text-amber-500",
+      },
+      {
+        title: "Clientes atendidos",
+        value: data?.uniqueClientsServed ?? 0,
+        sub: "clientes únicos",
+        icon: Users,
+        color: "bg-blue-50 text-blue-600",
+      },
+    ];
+
+    return (
+      <div className="p-6 md:p-8 max-w-4xl mx-auto">
+        <div className="mb-8">
+          <h1 className="font-heading text-2xl font-bold text-foreground">Meu Painel</h1>
+          <p className="mt-1 text-sm text-gray-500">
+            Resumo do seu desempenho como membro da equipe.
+          </p>
+        </div>
+
+        <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 mb-8">
+          {memberCards.map((card) => (
+            <div
+              key={card.title}
+              className="rounded-2xl border border-gray-100 bg-white p-6 shadow-sm"
+            >
+              <div className="flex items-start justify-between">
+                <div>
+                  <p className="text-sm font-medium text-gray-500">{card.title}</p>
+                  <p className="mt-2 text-3xl font-bold text-foreground">{card.value}</p>
+                  <p className="mt-0.5 text-xs text-gray-400">{card.sub}</p>
+                </div>
+                <div className={`flex h-11 w-11 items-center justify-center rounded-xl ${card.color}`}>
+                  <card.icon className="h-5 w-5" />
+                </div>
+              </div>
+            </div>
+          ))}
+        </div>
+
+        {/* Upcoming Appointments */}
+        <div className="rounded-2xl border border-gray-100 bg-white shadow-sm">
+          <Link
+            href="/dashboard/appointments"
+            className="flex items-center justify-between border-b border-gray-100 px-6 py-4 hover:bg-gray-50 transition-colors rounded-t-2xl"
+          >
+            <div className="flex items-center gap-2.5">
+              <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-blue-50">
+                <Calendar className="h-4 w-4 text-blue-600" />
+              </div>
+              <h2 className="font-heading font-semibold text-foreground">
+                Próximos Agendamentos
+              </h2>
+            </div>
+            <span className="flex items-center gap-1 text-xs font-medium text-secondary">
+              Ver todos
+              <ArrowRight className="h-3 w-3" />
+            </span>
+          </Link>
+
+          {!data?.upcomingAppointments || data.upcomingAppointments.length === 0 ? (
+            <div className="flex flex-col items-center py-12 text-center">
+              <div className="flex h-14 w-14 items-center justify-center rounded-full bg-gray-100 text-gray-400 mb-3">
+                <Calendar className="h-6 w-6" />
+              </div>
+              <p className="text-sm font-medium text-gray-500">Nenhum agendamento próximo</p>
+              <p className="text-xs text-gray-400 mt-1">Seus próximos agendamentos aparecerão aqui</p>
+            </div>
+          ) : (
+            <ul className="divide-y divide-gray-50">
+              {(data.upcomingAppointments as UpcomingAppointment[]).map((appt) => {
+                const service = Array.isArray(appt.services) ? appt.services[0] : appt.services;
+                const client = Array.isArray(appt.clients) ? appt.clients[0] : appt.clients;
+                return (
+                  <li key={appt.id} className="flex items-center justify-between gap-4 px-6 py-4 hover:bg-gray-50 transition-colors">
+                    <div className="flex items-center gap-3 min-w-0">
+                      <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary font-semibold text-sm">
+                        {(client?.name ?? "?")[0].toUpperCase()}
+                      </div>
+                      <div className="min-w-0">
+                        <p className="truncate font-medium text-foreground text-sm">{client?.name ?? "—"}</p>
+                        <p className="truncate text-xs text-gray-500">{service?.name ?? "—"}</p>
+                      </div>
+                    </div>
+                    <div className="shrink-0 text-right">
+                      <p className="text-sm font-semibold text-foreground">{formatAppointmentDate(appt.date)}</p>
+                      <div className="flex items-center justify-end gap-1 mt-0.5">
+                        <Clock className="h-3 w-3 text-gray-400" />
+                        <p className="text-xs text-gray-400">{appt.start_time.slice(0, 5)}</p>
+                      </div>
+                    </div>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </div>
+      </div>
+    );
+  }
+
+  // ── Owner / Admin / Independent — Full dashboard ─────────────────────────
 
   const statCards = [
     {

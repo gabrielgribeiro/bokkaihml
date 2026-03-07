@@ -1,4 +1,8 @@
-export default function SettingsPage() {
+import { requireAdmin } from "@/lib/auth-guard";
+
+export default async function SettingsPage() {
+  await requireAdmin();
+
   return (
     <div className="p-8">
       <h1 className="text-2xl font-bold text-foreground">Configurações</h1>

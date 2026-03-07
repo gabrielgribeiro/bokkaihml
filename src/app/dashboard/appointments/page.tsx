@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
-import { formatCurrency } from "@/lib/utils";
+import { formatCurrency, formatPhone } from "@/lib/utils";
 import { APP_URL } from "@/lib/constants";
 import { generateAppointmentReminderLink } from "@/lib/whatsapp";
 import {
@@ -284,6 +284,8 @@ type ActionOption = ActionItem | ActionLink;
 function ActionsDropdown({ actions }: { actions: ActionOption[] }) {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
+  const btnRef = useRef<HTMLButtonElement>(null);
+  const [pos, setPos] = useState({ top: 0, left: 0 });
 
   useEffect(() => {
     if (!open) return;
@@ -294,19 +296,30 @@ function ActionsDropdown({ actions }: { actions: ActionOption[] }) {
     return () => document.removeEventListener("mousedown", handleClick);
   }, [open]);
 
+  function handleToggle() {
+    if (!open && btnRef.current) {
+      const rect = btnRef.current.getBoundingClientRect();
+      setPos({ top: rect.bottom + 4, left: rect.right });
+    }
+    setOpen((v) => !v);
+  }
+
   if (actions.length === 0) return null;
 
   return (
     <div ref={ref} className="relative inline-flex">
       <button
-        onClick={() => setOpen((v) => !v)}
+        ref={btnRef}
+        onClick={handleToggle}
         className="inline-flex items-center justify-center rounded-lg p-2 text-gray-500 hover:bg-gray-100 hover:text-gray-700 transition-colors"
       >
         <MoreVertical className="h-4 w-4" />
       </button>
       {open && (
-        <div className="absolute right-0 top-full z-20 mt-1 min-w-[180px] rounded-xl border border-gray-200 bg-white py-1 shadow-lg animate-in fade-in slide-in-from-top-1 duration-150">
-          {actions.map((action) =>
+        <div
+          style={{ top: pos.top, left: pos.left }}
+          className="fixed z-50 -translate-x-full min-w-[180px] rounded-xl border border-gray-200 bg-white py-1 shadow-lg animate-in fade-in slide-in-from-top-1 duration-150"
+        >          {actions.map((action) =>
             action.href ? (
               <a
                 key={action.label}
@@ -732,7 +745,7 @@ function AppointmentDetailModal({
   const rows: { label: string; value: string | null | undefined }[] = [
     { label: "Cliente", value: client?.name },
     { label: "E-mail", value: client?.email },
-    { label: "Telefone", value: client?.phone ?? "Não informado" },
+    { label: "Telefone", value: formatPhone(client?.phone) || "Não informado" },
     { label: "Serviço", value: service?.name },
     {
       label: "Duração",

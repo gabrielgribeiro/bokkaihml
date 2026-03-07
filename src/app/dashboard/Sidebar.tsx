@@ -21,15 +21,15 @@ import { createClient } from "@/lib/supabase/client";
 import { useRouter } from "next/navigation";
 import { cn } from "@/lib/utils";
 
-const navItems = [
-  { href: "/dashboard", label: "Início", icon: LayoutDashboard, exact: true },
-  { href: "/dashboard/store", label: "Minha Loja", icon: Store },
-  { href: "/dashboard/services", label: "Serviços", icon: Scissors },
-  { href: "/dashboard/availability", label: "Disponibilidade", icon: Clock },
-  { href: "/dashboard/appointments", label: "Agendamentos", icon: Calendar },
-  { href: "/dashboard/reviews", label: "Avaliações", icon: Star },
-  { href: "/dashboard/team", label: "Equipe", icon: Users },
-  { href: "/dashboard/settings", label: "Configurações", icon: Settings },
+const allNavItems = [
+  { href: "/dashboard", label: "Início", icon: LayoutDashboard, exact: true, memberVisible: true },
+  { href: "/dashboard/store", label: "Minha Loja", icon: Store, memberVisible: false },
+  { href: "/dashboard/services", label: "Serviços", icon: Scissors, memberVisible: false },
+  { href: "/dashboard/availability", label: "Disponibilidade", icon: Clock, memberVisible: false },
+  { href: "/dashboard/appointments", label: "Agendamentos", icon: Calendar, memberVisible: true },
+  { href: "/dashboard/reviews", label: "Avaliações", icon: Star, memberVisible: true },
+  { href: "/dashboard/team", label: "Equipe", icon: Users, memberVisible: false },
+  { href: "/dashboard/settings", label: "Configurações", icon: Settings, memberVisible: false },
 ];
 
 export default function Sidebar() {
@@ -37,6 +37,18 @@ export default function Sidebar() {
   const router = useRouter();
   const [mobileOpen, setMobileOpen] = useState(false);
   const [pendingCount, setPendingCount] = useState(0);
+  const [teamRole, setTeamRole] = useState<string | null>(null);
+  const [roleLoaded, setRoleLoaded] = useState(false);
+
+  useEffect(() => {
+    fetch("/api/teams/role")
+      .then((r) => r.json())
+      .then((data) => {
+        if (data.role) setTeamRole(data.role);
+        setRoleLoaded(true);
+      })
+      .catch(() => setRoleLoaded(true));
+  }, []);
 
   useEffect(() => {
     fetch("/api/appointments/stats")
@@ -46,6 +58,11 @@ export default function Sidebar() {
       })
       .catch(() => {});
   }, [pathname]);
+
+  const isMember = teamRole === "member";
+  const navItems = roleLoaded
+    ? allNavItems.filter((item) => !isMember || item.memberVisible)
+    : allNavItems;
 
   async function handleLogout() {
     const supabase = createClient();
@@ -68,7 +85,9 @@ export default function Sidebar() {
         </div>
         <div>
           <span className="font-heading text-lg font-bold text-white">Bokkai</span>
-          <p className="text-[10px] text-blue-300 leading-none mt-0.5">Painel de controle</p>
+          <p className="text-[10px] text-blue-300 leading-none mt-0.5">
+            {isMember ? "Painel do membro" : "Painel de controle"}
+          </p>
         </div>
       </div>
 

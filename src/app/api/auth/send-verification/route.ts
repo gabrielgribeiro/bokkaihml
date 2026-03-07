@@ -73,7 +73,7 @@ export async function POST(request: NextRequest) {
     const html = await render(EmailVerification({ name, code }));
 
     await resend.emails.send({
-      from: "Bokkai <onboarding@resend.dev>",
+      from: "Bokkai <noreply@bokkai.com.br>",
       to: user.email!,
       subject: `Código de verificação — ${code}`,
       html,
