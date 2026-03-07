@@ -1,10 +1,12 @@
 "use client";
 
-import { useState, useCallback } from "react";
+import { useState, useCallback, useEffect } from "react";
+import Link from "next/link";
 import Image from "next/image";
 import { formatCurrency } from "@/lib/utils";
 import { BUSINESS_TYPES, TIMEZONE, MAX_BOOKING_MONTHS_AHEAD } from "@/lib/constants";
 import { generateBookingConfirmationLink } from "@/lib/whatsapp";
+import { createClient as createSupabaseClient } from "@/lib/supabase/client";
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -488,6 +490,45 @@ export default function BookingWizard({
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState("");
 
+  // Logged-in client state
+  const [loggedInClient, setLoggedInClient] = useState<{
+    name: string;
+    email: string;
+    phone?: string;
+  } | null>(null);
+  const [clientSessionLoading, setClientSessionLoading] = useState(true);
+
+  useEffect(() => {
+    async function fetchClientSession() {
+      try {
+        const supabase = createSupabaseClient();
+        const {
+          data: { user },
+        } = await supabase.auth.getUser();
+
+        if (!user) {
+          setClientSessionLoading(false);
+          return;
+        }
+
+        const res = await fetch("/api/client/profile");
+        if (res.ok) {
+          const data = await res.json();
+          const c = data.client;
+          setLoggedInClient({ name: c.name, email: c.email, phone: c.phone });
+          setClientName(c.name);
+          setClientEmail(c.email);
+          setClientPhone(c.phone ?? "");
+        }
+      } catch {
+        // ignore
+      } finally {
+        setClientSessionLoading(false);
+      }
+    }
+    fetchClientSession();
+  }, []);
+
   const fetchSlots = useCallback(
     async (date: string, service: ServicePublic) => {
       setLoadingSlots(true);
@@ -583,9 +624,15 @@ export default function BookingWizard({
     setSelectedDate("");
     setSelectedTime("");
     setSlots([]);
-    setClientName("");
-    setClientEmail("");
-    setClientPhone("");
+    if (loggedInClient) {
+      setClientName(loggedInClient.name);
+      setClientEmail(loggedInClient.email);
+      setClientPhone(loggedInClient.phone ?? "");
+    } else {
+      setClientName("");
+      setClientEmail("");
+      setClientPhone("");
+    }
     setNotes("");
     setSubmitError("");
     setSlotsError("");
@@ -862,6 +909,42 @@ export default function BookingWizard({
                 </div>
               </dl>
             </div>
+
+            {/* Logged-in client info */}
+            {!clientSessionLoading && loggedInClient && (
+              <div className="mb-4 flex items-center justify-between rounded-xl border border-secondary/20 bg-secondary/5 px-4 py-3 text-sm">
+                <span className="text-gray-700">
+                  Logado como <strong>{loggedInClient.name}</strong>
+                </span>
+                <button
+                  type="button"
+                  onClick={async () => {
+                    const supabase = createSupabaseClient();
+                    await supabase.auth.signOut();
+                    setLoggedInClient(null);
+                    setClientName("");
+                    setClientEmail("");
+                    setClientPhone("");
+                  }}
+                  className="text-xs text-secondary hover:underline"
+                >
+                  Não é você? Sair
+                </button>
+              </div>
+            )}
+
+            {/* Login nudge for non-logged users */}
+            {!clientSessionLoading && !loggedInClient && (
+              <div className="mb-4 rounded-xl border border-gray-100 bg-gray-50 px-4 py-3 text-sm text-gray-500">
+                Já tem conta?{" "}
+                <Link
+                  href="/client/login"
+                  className="font-medium text-secondary hover:underline"
+                >
+                  Faça login para agendar mais rápido
+                </Link>
+              </div>
+            )}
 
             <form onSubmit={handleConfirm} className="space-y-4">
               <div>

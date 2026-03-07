@@ -10,6 +10,101 @@ export async function middleware(request: NextRequest) {
   const isOnboardingRoute = pathname === "/dashboard/onboarding";
   const isAuthRoute = pathname === "/login" || pathname === "/register";
 
+  // Client auth routes (public)
+  const isClientAuthRoute =
+    pathname === "/client/login" ||
+    pathname === "/client/register" ||
+    pathname === "/client/forgot-password" ||
+    pathname === "/client/reset-password";
+
+  // Client protected routes
+  const isClientDashboardRoute =
+    pathname.startsWith("/client/") && !isClientAuthRoute;
+
+  // Unauthenticated users cannot access /client/* protected routes
+  if (isClientDashboardRoute && !user) {
+    const loginUrl = new URL("/client/login", request.url);
+    return NextResponse.redirect(loginUrl);
+  }
+
+  // Authenticated users on /client/* protected routes: check if professional trying to access client dashboard
+  if (isClientDashboardRoute && user) {
+    const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
+    const supabaseKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+
+    if (supabaseUrl && supabaseKey) {
+      let checkResponse = NextResponse.next({ request });
+
+      const supabase = createServerClient(supabaseUrl, supabaseKey, {
+        cookies: {
+          getAll() {
+            return request.cookies.getAll();
+          },
+          setAll(cookiesToSet) {
+            cookiesToSet.forEach(({ name, value }) =>
+              request.cookies.set(name, value)
+            );
+            checkResponse = NextResponse.next({ request });
+            cookiesToSet.forEach(({ name, value, options }) =>
+              checkResponse.cookies.set(name, value, options)
+            );
+          },
+        },
+      });
+
+      const { data: professional } = await supabase
+        .from("professionals")
+        .select("id")
+        .eq("id", user.id)
+        .maybeSingle();
+
+      // Professionals should not access client dashboard
+      if (professional) {
+        const dashboardUrl = new URL("/dashboard", request.url);
+        return NextResponse.redirect(dashboardUrl);
+      }
+    }
+  }
+
+  // Authenticated clients on client auth pages → redirect to client dashboard
+  if (isClientAuthRoute && user) {
+    // Only redirect if not a professional
+    const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
+    const supabaseKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+
+    if (supabaseUrl && supabaseKey) {
+      let checkResponse = NextResponse.next({ request });
+
+      const supabase = createServerClient(supabaseUrl, supabaseKey, {
+        cookies: {
+          getAll() {
+            return request.cookies.getAll();
+          },
+          setAll(cookiesToSet) {
+            cookiesToSet.forEach(({ name, value }) =>
+              request.cookies.set(name, value)
+            );
+            checkResponse = NextResponse.next({ request });
+            cookiesToSet.forEach(({ name, value, options }) =>
+              checkResponse.cookies.set(name, value, options)
+            );
+          },
+        },
+      });
+
+      const { data: professional } = await supabase
+        .from("professionals")
+        .select("id")
+        .eq("id", user.id)
+        .maybeSingle();
+
+      if (!professional) {
+        const clientDashboardUrl = new URL("/client/dashboard", request.url);
+        return NextResponse.redirect(clientDashboardUrl);
+      }
+    }
+  }
+
   // Unauthenticated users cannot access dashboard
   if (isDashboardRoute && !user) {
     const loginUrl = new URL("/login", request.url);
