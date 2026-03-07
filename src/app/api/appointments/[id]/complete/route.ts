@@ -1,5 +1,7 @@
 import { createClient } from "@/lib/supabase/server";
 import { NextRequest, NextResponse } from "next/server";
+import { sendReviewRequestToClient } from "@/lib/email";
+import { formatDate } from "@/lib/utils";
 
 export async function PATCH(
   _request: NextRequest,
@@ -19,7 +21,9 @@ export async function PATCH(
 
     const { data: appointment, error: fetchError } = await supabase
       .from("appointments")
-      .select("id, status")
+      .select(
+        "id, status, date, start_time, service_id, client_id, services(name), clients(name, email), professionals(name, business_name)"
+      )
       .eq("id", id)
       .eq("professional_id", user.id)
       .single();
@@ -55,6 +59,26 @@ export async function PATCH(
       );
     }
 
+    // Fire-and-forget: send review request email to client
+    const client = (appointment.clients as unknown) as { name: string; email: string } | null;
+    const service = (appointment.services as unknown) as { name: string } | null;
+    const professional = (appointment.professionals as unknown) as { name: string; business_name: string } | null;
+
+    if (client?.email && service && professional) {
+      sendReviewRequestToClient({
+        clientEmail: client.email,
+        clientName: client.name,
+        serviceName: service.name,
+        date: formatDate(appointment.date),
+        time: appointment.start_time.slice(0, 5),
+        professionalName: professional.name,
+        businessName: professional.business_name,
+        appointmentId: id,
+      }).catch(() => {
+        // Fire-and-forget: ignore errors
+      });
+    }
+
     return NextResponse.json({ appointment: updated });
   } catch {
     return NextResponse.json(
@@ -63,3 +87,4 @@ export async function PATCH(
     );
   }
 }
+

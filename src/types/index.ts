@@ -93,3 +93,17 @@ export interface TeamMember {
   invited_at: string;
   accepted_at?: string;
 }
+
+export interface Review {
+  id: string;
+  appointment_id: string;
+  professional_id: string;
+  client_id: string;
+  service_id: string;
+  rating: number;
+  comment?: string;
+  photos: string[];
+  reply?: string;
+  replied_at?: string;
+  created_at: string;
+}

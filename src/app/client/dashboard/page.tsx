@@ -1,7 +1,7 @@
 "use client";
 
-import { useEffect, useState, useCallback } from "react";
-import { useRouter } from "next/navigation";
+import { useEffect, useState, useCallback, useRef, Suspense } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/client";
 import { toast } from "sonner";
@@ -18,10 +18,13 @@ import {
   Phone,
   Mail,
   Trash2,
+  Star,
+  Upload,
+  ImagePlus,
 } from "lucide-react";
 import { FadeIn, ConfirmDialog } from "@/components/ui";
 import { formatCurrency } from "@/lib/utils";
-import type { Client, Appointment } from "@/types";
+import type { Client, Appointment, Review } from "@/types";
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -81,14 +84,318 @@ function StatusBadge({ status }: { status: AppointmentWithDetails["status"] }) {
 
 // ─── Components ───────────────────────────────────────────────────────────────
 
+// ─── Star Picker ──────────────────────────────────────────────────────────────
+
+function StarPicker({ value, onChange }: { value: number; onChange: (v: number) => void }) {
+  const [hovered, setHovered] = useState(0);
+  return (
+    <div className="flex items-center gap-1">
+      {[1, 2, 3, 4, 5].map((s) => (
+        <button
+          key={s}
+          type="button"
+          onClick={() => onChange(s)}
+          onMouseEnter={() => setHovered(s)}
+          onMouseLeave={() => setHovered(0)}
+          className="transition-transform hover:scale-110 active:scale-95"
+        >
+          <Star
+            size={32}
+            className={
+              s <= (hovered || value)
+                ? "text-amber-400 fill-amber-400"
+                : "text-gray-300"
+            }
+          />
+        </button>
+      ))}
+    </div>
+  );
+}
+
+// ─── Star Display ─────────────────────────────────────────────────────────────
+
+function StarDisplay({ rating, size = 14 }: { rating: number; size?: number }) {
+  return (
+    <div className="flex items-center gap-0.5">
+      {[1, 2, 3, 4, 5].map((s) => (
+        <Star
+          key={s}
+          size={size}
+          className={s <= rating ? "text-amber-400 fill-amber-400" : "text-gray-300"}
+        />
+      ))}
+    </div>
+  );
+}
+
+// ─── Review Modal ─────────────────────────────────────────────────────────────
+
+function ReviewModal({
+  appointment,
+  onClose,
+  onSubmitted,
+}: {
+  appointment: AppointmentWithDetails;
+  onClose: () => void;
+  onSubmitted: (review: Review) => void;
+}) {
+  const [rating, setRating] = useState(0);
+  const [comment, setComment] = useState("");
+  const [photos, setPhotos] = useState<File[]>([]);
+  const [photoPreviews, setPhotoPreviews] = useState<string[]>([]);
+  const [submitting, setSubmitting] = useState(false);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+
+  function handleFileChange(e: React.ChangeEvent<HTMLInputElement>) {
+    const files = Array.from(e.target.files ?? []);
+    const remaining = 3 - photos.length;
+    const toAdd = files.slice(0, remaining);
+    if (toAdd.length < files.length) {
+      toast.error("Máximo de 3 fotos permitidas.");
+    }
+    setPhotos((prev) => [...prev, ...toAdd]);
+    setPhotoPreviews((prev) => [
+      ...prev,
+      ...toAdd.map((f) => URL.createObjectURL(f)),
+    ]);
+    // Reset input so same file can be selected again
+    if (e.target) e.target.value = "";
+  }
+
+  function removePhoto(index: number) {
+    URL.revokeObjectURL(photoPreviews[index]);
+    setPhotos((prev) => prev.filter((_, i) => i !== index));
+    setPhotoPreviews((prev) => prev.filter((_, i) => i !== index));
+  }
+
+  async function handleSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    if (rating === 0) {
+      toast.error("Selecione uma avaliação de 1 a 5 estrelas.");
+      return;
+    }
+    setSubmitting(true);
+    try {
+      let uploadedUrls: string[] = [];
+      if (photos.length > 0) {
+        const formData = new FormData();
+        photos.forEach((f) => formData.append("files", f));
+        const uploadRes = await fetch("/api/reviews/upload", {
+          method: "POST",
+          body: formData,
+        });
+        const uploadData = await uploadRes.json();
+        if (!uploadRes.ok) {
+          toast.error(uploadData.error ?? "Erro ao enviar fotos.");
+          return;
+        }
+        uploadedUrls = uploadData.urls ?? [];
+      }
+
+      const res = await fetch("/api/reviews", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          appointment_id: appointment.id,
+          rating,
+          comment: comment.trim() || undefined,
+          photos: uploadedUrls,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        toast.error(data.error ?? "Erro ao enviar avaliação.");
+        return;
+      }
+      toast.success("Avaliação enviada! Obrigado pelo feedback 🌟");
+      onSubmitted(data.review);
+      onClose();
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center">
+      <div className="absolute inset-0 bg-black/50 backdrop-blur-sm" onClick={onClose} />
+      <div className="relative z-10 w-full sm:max-w-lg mx-auto rounded-t-2xl sm:rounded-2xl bg-white p-5 shadow-2xl max-h-[90vh] overflow-y-auto">
+        <div className="flex items-center justify-between mb-4">
+          <h2 className="font-heading text-lg font-semibold text-foreground">
+            Avaliar serviço
+          </h2>
+          <button
+            onClick={onClose}
+            className="flex h-8 w-8 items-center justify-center rounded-lg text-gray-400 hover:bg-gray-100 hover:text-gray-600 transition-colors"
+          >
+            <X className="h-4 w-4" />
+          </button>
+        </div>
+
+        {/* Service info */}
+        <div className="rounded-xl bg-gray-50 px-3 py-2.5 mb-4">
+          <p className="text-sm font-medium text-foreground">
+            {appointment.services?.name ?? "Serviço"}
+          </p>
+          <p className="text-xs text-gray-500">
+            {appointment.professionals?.business_name} · {formatDatePT(appointment.date)}
+          </p>
+        </div>
+
+        <form onSubmit={handleSubmit} className="space-y-4">
+          {/* Star rating */}
+          <div className="space-y-1.5">
+            <p className="text-sm font-medium text-foreground">Sua nota *</p>
+            <StarPicker value={rating} onChange={setRating} />
+            {rating > 0 && (
+              <p className="text-xs text-gray-400">
+                {["", "Ruim", "Regular", "Bom", "Muito bom", "Excelente!"][rating]}
+              </p>
+            )}
+          </div>
+
+          {/* Comment */}
+          <div className="space-y-1.5">
+            <label className="text-sm font-medium text-foreground">
+              Comentário <span className="text-gray-400 font-normal">(opcional)</span>
+            </label>
+            <textarea
+              value={comment}
+              onChange={(e) => setComment(e.target.value.slice(0, 500))}
+              placeholder="Conte como foi sua experiência..."
+              rows={3}
+              className="w-full rounded-xl border border-gray-300 px-3 py-2 text-sm text-foreground placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-secondary/30 focus:border-secondary resize-none"
+            />
+            <p className="text-right text-xs text-gray-400">{comment.length}/500</p>
+          </div>
+
+          {/* Photo upload */}
+          <div className="space-y-1.5">
+            <p className="text-sm font-medium text-foreground">
+              Fotos do resultado <span className="text-gray-400 font-normal">(opcional, máx. 3)</span>
+            </p>
+            <div className="flex flex-wrap gap-2">
+              {photoPreviews.map((url, i) => (
+                <div key={i} className="relative h-20 w-20 rounded-xl overflow-hidden border border-gray-200">
+                  <img src={url} alt={`Preview ${i + 1}`} className="h-full w-full object-cover" />
+                  <button
+                    type="button"
+                    onClick={() => removePhoto(i)}
+                    className="absolute top-1 right-1 flex h-5 w-5 items-center justify-center rounded-full bg-black/60 text-white"
+                  >
+                    <X size={10} />
+                  </button>
+                </div>
+              ))}
+              {photos.length < 3 && (
+                <button
+                  type="button"
+                  onClick={() => fileInputRef.current?.click()}
+                  className="flex h-20 w-20 flex-col items-center justify-center gap-1 rounded-xl border-2 border-dashed border-gray-300 text-gray-400 hover:border-secondary hover:text-secondary transition-colors"
+                >
+                  <ImagePlus size={20} />
+                  <span className="text-[10px]">Adicionar</span>
+                </button>
+              )}
+            </div>
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept="image/jpeg,image/png,image/webp"
+              multiple
+              className="hidden"
+              onChange={handleFileChange}
+            />
+          </div>
+
+          <button
+            type="submit"
+            disabled={submitting || rating === 0}
+            className="flex w-full items-center justify-center gap-2 rounded-xl bg-secondary px-4 py-3 text-sm font-semibold text-white hover:bg-secondary/90 disabled:opacity-60 transition-all active:scale-[0.98]"
+          >
+            {submitting ? (
+              <>
+                <svg className="h-4 w-4 animate-spin" viewBox="0 0 24 24" fill="none">
+                  <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
+                  <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
+                </svg>
+                Enviando...
+              </>
+            ) : (
+              <>
+                <Upload className="h-4 w-4" />
+                Enviar avaliação
+              </>
+            )}
+          </button>
+        </form>
+      </div>
+    </div>
+  );
+}
+
+// ─── Review Display ───────────────────────────────────────────────────────────
+
+function ReviewDisplay({ review }: { review: Review }) {
+  const [lightboxPhoto, setLightboxPhoto] = useState<string | null>(null);
+  return (
+    <div className="rounded-xl bg-amber-50 border border-amber-100 p-3 space-y-2">
+      <div className="flex items-center gap-2">
+        <StarDisplay rating={review.rating} />
+        <span className="text-xs text-gray-400">
+          {new Intl.DateTimeFormat("pt-BR", { day: "2-digit", month: "short", year: "numeric" }).format(new Date(review.created_at))}
+        </span>
+      </div>
+      {review.comment && (
+        <p className="text-sm text-gray-600">{review.comment}</p>
+      )}
+      {review.photos && review.photos.length > 0 && (
+        <div className="flex gap-1.5 flex-wrap">
+          {review.photos.map((url, i) => (
+            <button
+              key={i}
+              onClick={() => setLightboxPhoto(url)}
+              className="h-14 w-14 rounded-lg overflow-hidden border border-amber-200 hover:opacity-90 transition-opacity"
+            >
+              <img src={url} alt={`Foto ${i + 1}`} className="h-full w-full object-cover" />
+            </button>
+          ))}
+        </div>
+      )}
+      {review.reply && (
+        <div className="rounded-lg bg-white border border-amber-100 p-2.5">
+          <p className="text-xs font-semibold text-secondary mb-1">Resposta do profissional</p>
+          <p className="text-sm text-gray-600">{review.reply}</p>
+        </div>
+      )}
+      {lightboxPhoto && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/80"
+          onClick={() => setLightboxPhoto(null)}
+        >
+          <img
+            src={lightboxPhoto}
+            alt="Foto da avaliação"
+            className="max-h-[90vh] max-w-[90vw] rounded-xl object-contain"
+          />
+        </div>
+      )}
+    </div>
+  );
+}
+
 function AppointmentCard({
   appointment,
   onCancel,
   showCancelButton,
+  review,
+  onOpenReview,
 }: {
   appointment: AppointmentWithDetails;
   onCancel: (id: string) => void;
   showCancelButton: boolean;
+  review?: Review | null;
+  onOpenReview?: (appointment: AppointmentWithDetails) => void;
 }) {
   const professional = appointment.professionals;
   const service = appointment.services;
@@ -164,6 +471,24 @@ function AppointmentCard({
               <X className="h-3.5 w-3.5" />
               Cancelar
             </button>
+          )}
+        </div>
+      )}
+
+      {appointment.status === "completed" && (
+        <div className="pt-1">
+          {review ? (
+            <ReviewDisplay review={review} />
+          ) : (
+            onOpenReview && (
+              <button
+                onClick={() => onOpenReview(appointment)}
+                className="flex w-full items-center justify-center gap-1.5 rounded-lg border border-amber-200 bg-amber-50 py-2 text-xs font-medium text-amber-700 hover:bg-amber-100 transition-colors"
+              >
+                <Star className="h-3.5 w-3.5 fill-amber-400 text-amber-400" />
+                Avaliar serviço
+              </button>
+            )
           )}
         </div>
       )}
@@ -266,13 +591,22 @@ function UpcomingTab({ clientId }: { clientId: string }) {
   );
 }
 
-function HistoryTab() {
+function HistoryTab({
+  initialReviewAppointmentId,
+  onReviewModalClosed,
+}: {
+  initialReviewAppointmentId?: string | null;
+  onReviewModalClosed?: () => void;
+}) {
   const [appointments, setAppointments] = useState<AppointmentWithDetails[]>([]);
   const [loading, setLoading] = useState(true);
   const [statusFilter, setStatusFilter] = useState<"all" | "completed" | "cancelled">("all");
   const [total, setTotal] = useState(0);
   const [offset, setOffset] = useState(0);
   const limit = 10;
+  const [reviews, setReviews] = useState<Record<string, Review>>({});
+  const [reviewModalAppt, setReviewModalAppt] = useState<AppointmentWithDetails | null>(null);
+  const initialOpenDone = useRef(false);
 
   const fetchHistory = useCallback(async () => {
     setLoading(true);
@@ -286,8 +620,27 @@ function HistoryTab() {
       const res = await fetch(`/api/client/appointments?${params}`);
       const data = await res.json();
       if (res.ok) {
-        setAppointments(data.appointments ?? []);
+        const appts: AppointmentWithDetails[] = data.appointments ?? [];
+        setAppointments(appts);
         setTotal(data.total ?? 0);
+
+        // Fetch existing reviews for completed appointments
+        const completedIds = appts
+          .filter((a) => a.status === "completed")
+          .map((a) => a.id);
+        if (completedIds.length > 0) {
+          const reviewsRes = await fetch(
+            `/api/client/reviews?appointment_ids=${completedIds.join(",")}`
+          );
+          if (reviewsRes.ok) {
+            const reviewsData = await reviewsRes.json();
+            const reviewMap: Record<string, Review> = {};
+            (reviewsData.reviews as Review[])?.forEach((r) => {
+              reviewMap[r.appointment_id] = r;
+            });
+            setReviews((prev) => ({ ...prev, ...reviewMap }));
+          }
+        }
       }
     } finally {
       setLoading(false);
@@ -297,6 +650,23 @@ function HistoryTab() {
   useEffect(() => {
     fetchHistory();
   }, [fetchHistory]);
+
+  // Auto-open review modal for the appointment from ?review= query param
+  useEffect(() => {
+    if (
+      initialReviewAppointmentId &&
+      !initialOpenDone.current &&
+      appointments.length > 0
+    ) {
+      const appt = appointments.find(
+        (a) => a.id === initialReviewAppointmentId && a.status === "completed"
+      );
+      if (appt && !reviews[appt.id]) {
+        setReviewModalAppt(appt);
+        initialOpenDone.current = true;
+      }
+    }
+  }, [appointments, reviews, initialReviewAppointmentId]);
 
   function handleFilterChange(f: typeof statusFilter) {
     setStatusFilter(f);
@@ -347,6 +717,8 @@ function HistoryTab() {
               appointment={appt}
               onCancel={() => {}}
               showCancelButton={false}
+              review={reviews[appt.id] ?? null}
+              onOpenReview={setReviewModalAppt}
             />
           ))}
         </div>
@@ -373,6 +745,20 @@ function HistoryTab() {
             Próximo →
           </button>
         </div>
+      )}
+
+      {/* Review Modal */}
+      {reviewModalAppt && (
+        <ReviewModal
+          appointment={reviewModalAppt}
+          onClose={() => {
+            setReviewModalAppt(null);
+            onReviewModalClosed?.();
+          }}
+          onSubmitted={(review) => {
+            setReviews((prev) => ({ ...prev, [review.appointment_id]: review }));
+          }}
+        />
       )}
     </div>
   );
@@ -593,11 +979,20 @@ function ProfileTab({ client, onUpdated }: { client: Client; onUpdated: (c: Clie
 
 // ─── Main Dashboard ────────────────────────────────────────────────────────────
 
-export default function ClientDashboardPage() {
+function ClientDashboardContent() {
   const router = useRouter();
+  const searchParams = useSearchParams();
   const [client, setClient] = useState<Client | null>(null);
   const [loading, setLoading] = useState(true);
   const [activeTab, setActiveTab] = useState<DashboardTab>("upcoming");
+  const reviewAppointmentId = searchParams.get("review");
+
+  // If ?review= is present, switch to history tab
+  useEffect(() => {
+    if (reviewAppointmentId) {
+      setActiveTab("history");
+    }
+  }, [reviewAppointmentId]);
 
   useEffect(() => {
     async function fetchProfile() {
@@ -716,7 +1111,13 @@ export default function ClientDashboardPage() {
               <h2 className="mb-4 font-heading text-lg font-semibold text-foreground">
                 Histórico de agendamentos
               </h2>
-              <HistoryTab />
+              <HistoryTab
+                initialReviewAppointmentId={reviewAppointmentId}
+                onReviewModalClosed={() => {
+                  // Remove ?review= from URL after modal is closed
+                  router.replace("/client/dashboard");
+                }}
+              />
             </div>
           )}
 
@@ -731,5 +1132,25 @@ export default function ClientDashboardPage() {
         </FadeIn>
       </main>
     </div>
+  );
+}
+
+export default function ClientDashboardPage() {
+  return (
+    <Suspense
+      fallback={
+        <div className="min-h-screen bg-background flex items-center justify-center">
+          <div className="flex flex-col items-center gap-3">
+            <svg className="h-8 w-8 animate-spin text-secondary" viewBox="0 0 24 24" fill="none">
+              <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
+              <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
+            </svg>
+            <p className="text-sm text-gray-500">Carregando...</p>
+          </div>
+        </div>
+      }
+    >
+      <ClientDashboardContent />
+    </Suspense>
   );
 }
