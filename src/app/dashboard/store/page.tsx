@@ -303,16 +303,20 @@ export default function StorePage() {
       });
       if (res.ok) {
         setForm(updated);
+      } else {
+        const json = await res.json();
+        toast.error(json.error ?? "Erro ao salvar alterações.");
       }
     } catch {
-      // silent fail on auto-save
+      toast.error("Erro ao salvar alterações.");
     }
   }
 
   async function handleLogoUpload(file: File) {
+    if (!professional?.id) return;
     setUploadingLogo(true);
     try {
-      const url = await uploadImage(file, "logos", professional?.id ?? "prof");
+      const url = await uploadImage(file, "logos", professional.id);
       await autoSave({ logo_url: url });
       toast.success("Logo atualizada com sucesso!");
     } catch (err: unknown) {
@@ -323,9 +327,10 @@ export default function StorePage() {
   }
 
   async function handleBannerUpload(file: File) {
+    if (!professional?.id) return;
     setUploadingBanner(true);
     try {
-      const url = await uploadImage(file, "banners", professional?.id ?? "prof");
+      const url = await uploadImage(file, "banners", professional.id);
       await autoSave({ banner_url: url });
       toast.success("Capa atualizada com sucesso!");
     } catch (err: unknown) {

@@ -62,10 +62,12 @@ interface ServiceFormData {
 
 function ServiceModal({
   service,
+  professionalId,
   onClose,
   onSave,
 }: {
   service: Service | null;
+  professionalId: string | null;
   onClose: () => void;
   onSave: (data: ServiceFormData) => Promise<void>;
 }) {
@@ -88,7 +90,8 @@ function ServiceModal({
     if (!file) return;
     setUploadingImage(true);
     try {
-      const url = await uploadImage(file, "services", "service-images");
+      const folder = professionalId ? `${professionalId}/services` : "service-images";
+      const url = await uploadImage(file, "services", folder);
       setForm((f) => ({ ...f, image_url: url }));
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : "Erro ao fazer upload da imagem.");
@@ -296,6 +299,7 @@ function ServiceModal({
 export default function ServicesPage() {
   const [services, setServices] = useState<Service[]>([]);
   const [loading, setLoading] = useState(true);
+  const [professionalId, setProfessionalId] = useState<string | null>(null);
   const [modalOpen, setModalOpen] = useState(false);
   const [editingService, setEditingService] = useState<Service | null>(null);
   const [deletingService, setDeletingService] = useState<Service | null>(null);
@@ -307,11 +311,17 @@ export default function ServicesPage() {
     try {
       const res = await fetch("/api/services");
       const json = await res.json();
-      if (res.ok) setServices(json.services ?? []);
+      if (res.ok) {
+        const list: Service[] = json.services ?? [];
+        setServices(list);
+        if (list.length > 0 && !professionalId) {
+          setProfessionalId(list[0].professional_id);
+        }
+      }
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [professionalId]);
 
   useEffect(() => {
     fetchServices();
@@ -532,6 +542,7 @@ export default function ServicesPage() {
       {modalOpen && (
         <ServiceModal
           service={editingService}
+          professionalId={professionalId}
           onClose={handleCloseModal}
           onSave={handleSave}
         />

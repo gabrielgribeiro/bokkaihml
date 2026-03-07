@@ -3,6 +3,12 @@ import { createClient } from "@/lib/supabase/client";
 const ALLOWED_TYPES = ["image/jpeg", "image/png", "image/webp"];
 const MAX_SIZE_BYTES = 5 * 1024 * 1024; // 5 MB
 
+const MIME_TO_EXT: Record<string, string> = {
+  "image/jpeg": "jpg",
+  "image/png": "png",
+  "image/webp": "webp",
+};
+
 export async function uploadImage(
   file: File,
   bucket: string,
@@ -16,7 +22,7 @@ export async function uploadImage(
     throw new Error("A imagem deve ter no máximo 5 MB.");
   }
 
-  const ext = file.name.split(".").pop() ?? "jpg";
+  const ext = MIME_TO_EXT[file.type] ?? "jpg";
   const fileName = `${path}/${crypto.randomUUID()}.${ext}`;
 
   const supabase = createClient();

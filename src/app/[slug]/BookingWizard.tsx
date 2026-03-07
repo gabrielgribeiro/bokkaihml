@@ -590,6 +590,17 @@ export default function BookingWizard({
     return `${prefix}${handle}`;
   }
 
+  function buildWebsiteUrl(value: string): string | null {
+    try {
+      const url = value.startsWith("http") ? value : `https://${value}`;
+      const parsed = new URL(url);
+      if (parsed.protocol !== "https:" && parsed.protocol !== "http:") return null;
+      return parsed.href;
+    } catch {
+      return null;
+    }
+  }
+
   return (
     <div className="min-h-screen bg-background">
       {/* Header */}
@@ -682,9 +693,9 @@ export default function BookingWizard({
                     👍 Facebook
                   </a>
                 )}
-                {professional.website && (
+                {professional.website && buildWebsiteUrl(professional.website) && (
                   <a
-                    href={professional.website.startsWith("http") ? professional.website : `https://${professional.website}`}
+                    href={buildWebsiteUrl(professional.website)!}
                     target="_blank"
                     rel="noopener noreferrer"
                     className="flex items-center gap-1.5 rounded-lg bg-white/10 px-3 py-1.5 text-xs font-medium text-white hover:bg-white/20 transition-colors"
