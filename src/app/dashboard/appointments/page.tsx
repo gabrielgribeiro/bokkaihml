@@ -1,10 +1,20 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { formatCurrency } from "@/lib/utils";
 import { APP_URL } from "@/lib/constants";
 import { generateAppointmentReminderLink } from "@/lib/whatsapp";
+import {
+  MoreVertical,
+  Eye,
+  MessageCircle,
+  CheckCircle2,
+  CalendarClock,
+  XCircle,
+  Ban,
+  UserCheck,
+} from "lucide-react";
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
@@ -251,6 +261,84 @@ function AppointmentFilters({
   );
 }
 
+// ── Actions Dropdown ──────────────────────────────────────────────────────────
+
+interface ActionItem {
+  label: string;
+  icon: React.ReactNode;
+  onClick: () => void;
+  color: string;
+  href?: undefined;
+}
+
+interface ActionLink {
+  label: string;
+  icon: React.ReactNode;
+  href: string;
+  color: string;
+  onClick?: undefined;
+}
+
+type ActionOption = ActionItem | ActionLink;
+
+function ActionsDropdown({ actions }: { actions: ActionOption[] }) {
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    function handleClick(e: MouseEvent) {
+      if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false);
+    }
+    document.addEventListener("mousedown", handleClick);
+    return () => document.removeEventListener("mousedown", handleClick);
+  }, [open]);
+
+  if (actions.length === 0) return null;
+
+  return (
+    <div ref={ref} className="relative inline-flex">
+      <button
+        onClick={() => setOpen((v) => !v)}
+        className="inline-flex items-center justify-center rounded-lg p-2 text-gray-500 hover:bg-gray-100 hover:text-gray-700 transition-colors"
+      >
+        <MoreVertical className="h-4 w-4" />
+      </button>
+      {open && (
+        <div className="absolute right-0 top-full z-20 mt-1 min-w-[180px] rounded-xl border border-gray-200 bg-white py-1 shadow-lg animate-in fade-in slide-in-from-top-1 duration-150">
+          {actions.map((action) =>
+            action.href ? (
+              <a
+                key={action.label}
+                href={action.href}
+                target="_blank"
+                rel="noopener noreferrer"
+                onClick={() => setOpen(false)}
+                className={`flex w-full items-center gap-2.5 px-3 py-2 text-sm font-medium transition-colors hover:bg-gray-50 ${action.color}`}
+              >
+                {action.icon}
+                {action.label}
+              </a>
+            ) : (
+              <button
+                key={action.label}
+                onClick={() => {
+                  setOpen(false);
+                  action.onClick();
+                }}
+                className={`flex w-full items-center gap-2.5 px-3 py-2 text-sm font-medium transition-colors hover:bg-gray-50 ${action.color}`}
+              >
+                {action.icon}
+                {action.label}
+              </button>
+            )
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
 // ── Appointment Table ─────────────────────────────────────────────────────────
 
 function formatAppointmentDate(dateStr: string): string {
@@ -320,9 +408,9 @@ function AppointmentTable({
   return (
     <div className="overflow-hidden rounded-2xl border border-gray-100 bg-white shadow-sm">
       {/* Desktop table */}
-      <div className="hidden md:block">
+      <div className="hidden md:block overflow-x-auto">
         <table className="w-full text-sm">
-          <thead className="border-b bg-gray-50 text-left text-xs font-semibold uppercase tracking-wide text-gray-500">
+          <thead className="border-b border-gray-100 bg-gray-50/50 text-left text-xs font-semibold uppercase tracking-wide text-gray-500">
             <tr>
               <th className="px-6 py-3">Data</th>
               <th className="px-6 py-3">Horário</th>
@@ -333,7 +421,7 @@ function AppointmentTable({
               <th className="px-6 py-3 text-right">Ações</th>
             </tr>
           </thead>
-          <tbody className="divide-y">
+          <tbody className="divide-y divide-gray-50">
             {appointments.map((appt) => {
               const service = Array.isArray(appt.services)
                 ? appt.services[0]
@@ -345,8 +433,73 @@ function AppointmentTable({
               const canAct = appt.status === "confirmed";
               const isPending = appt.status === "pending";
 
+              const actions: ActionOption[] = [
+                {
+                  label: "Detalhes",
+                  icon: <Eye className="h-4 w-4" />,
+                  onClick: () => onView(appt),
+                  color: "text-primary",
+                },
+              ];
+
+              if (client?.phone) {
+                actions.push({
+                  label: "WhatsApp",
+                  icon: <MessageCircle className="h-4 w-4" />,
+                  href: generateAppointmentReminderLink({
+                    clientPhone: client.phone,
+                    clientName: client.name ?? "",
+                    serviceName: service?.name ?? "",
+                    date: formatAppointmentDate(appt.date),
+                    time: appt.start_time.slice(0, 5),
+                    businessName,
+                  }),
+                  color: "text-[#25D366]",
+                });
+              }
+
+              if (isPending) {
+                actions.push(
+                  {
+                    label: "Aprovar",
+                    icon: <CheckCircle2 className="h-4 w-4" />,
+                    onClick: () => onConfirm(appt),
+                    color: "text-green-600",
+                  },
+                  {
+                    label: "Reagendar",
+                    icon: <CalendarClock className="h-4 w-4" />,
+                    onClick: () => onReschedule(appt),
+                    color: "text-amber-600",
+                  },
+                  {
+                    label: "Indisponível",
+                    icon: <XCircle className="h-4 w-4" />,
+                    onClick: () => onUnavailable(appt),
+                    color: "text-red-600",
+                  }
+                );
+              }
+
+              if (canAct) {
+                actions.push({
+                  label: "Compareceu",
+                  icon: <UserCheck className="h-4 w-4" />,
+                  onClick: () => onComplete(appt),
+                  color: "text-blue-600",
+                });
+                if (isFuture) {
+                  actions.push({
+                    label: "Cancelar",
+                    icon: <Ban className="h-4 w-4" />,
+                    onClick: () => onCancel(appt),
+                    color: "text-red-600",
+                  });
+                }
+              }
+
               return (
-                <tr key={appt.id} className="hover:bg-gray-50">
+                <tr key={appt.id} className="hover:bg-gray-50/50 transition-colors">
                   <td className="px-6 py-4 font-medium text-foreground">
                     {formatAppointmentDate(appt.date)}
                   </td>
@@ -368,72 +521,7 @@ function AppointmentTable({
                     <StatusBadge status={appt.status} />
                   </td>
                   <td className="px-6 py-4 text-right">
-                    <button
-                      onClick={() => onView(appt)}
-                      className="mr-1 rounded px-2 py-1 text-xs font-medium text-primary hover:bg-blue-50"
-                    >
-                      Detalhes
-                    </button>
-                    {client?.phone && (
-                      <a
-                        href={generateAppointmentReminderLink({
-                          clientPhone: client.phone,
-                          clientName: client.name ?? "",
-                          serviceName: service?.name ?? "",
-                          date: formatAppointmentDate(appt.date),
-                          time: appt.start_time.slice(0, 5),
-                          businessName,
-                        })}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="mr-1 rounded px-2 py-1 text-xs font-medium text-[#25D366] hover:bg-green-50"
-                      >
-                        📱 WhatsApp
-                      </a>
-                    )}
-                    {isPending && (
-                      <>
-                        <button
-                          onClick={() => onConfirm(appt)}
-                          className="mr-1 rounded px-2 py-1 text-xs font-medium text-green-600 hover:bg-green-50"
-                        >
-                          Aprovar
-                        </button>
-                        <button
-                          onClick={() => onReschedule(appt)}
-                          className="mr-1 rounded px-2 py-1 text-xs font-medium text-amber-600 hover:bg-amber-50"
-                        >
-                          Reagendar
-                        </button>
-                        <button
-                          onClick={() => onUnavailable(appt)}
-                          className="rounded px-2 py-1 text-xs font-medium text-red-600 hover:bg-red-50"
-                        >
-                          Indisponível
-                        </button>
-                      </>
-                    )}
-                    {canAct && (
-                      <>
-                        <label className="mr-1 inline-flex cursor-pointer items-center gap-1.5 rounded px-2 py-1 text-xs font-medium text-blue-600 hover:bg-blue-50">
-                          <input
-                            type="checkbox"
-                            className="sr-only peer"
-                            onChange={() => onComplete(appt)}
-                          />
-                          <span className="relative h-4 w-7 rounded-full bg-gray-300 peer-checked:bg-blue-600 transition-colors after:absolute after:top-0.5 after:left-0.5 after:h-3 after:w-3 after:rounded-full after:bg-white after:transition-all peer-checked:after:translate-x-3" />
-                          Compareceu
-                        </label>
-                        {isFuture && (
-                          <button
-                            onClick={() => onCancel(appt)}
-                            className="rounded px-2 py-1 text-xs font-medium text-red-600 hover:bg-red-50"
-                          >
-                            Cancelar
-                          </button>
-                        )}
-                      </>
-                    )}
+                    <ActionsDropdown actions={actions} />
                   </td>
                 </tr>
               );
@@ -443,7 +531,7 @@ function AppointmentTable({
       </div>
 
       {/* Mobile cards */}
-      <ul className="divide-y md:hidden">
+      <ul className="divide-y divide-gray-50 md:hidden">
         {appointments.map((appt) => {
           const service = Array.isArray(appt.services)
             ? appt.services[0]
@@ -480,8 +568,9 @@ function AppointmentTable({
               <div className="mt-3 flex gap-2 flex-wrap">
                 <button
                   onClick={() => onView(appt)}
-                  className="rounded border border-gray-300 px-3 py-1 text-xs font-medium text-primary hover:bg-blue-50"
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-gray-200 px-3 py-1.5 text-xs font-medium text-primary hover:bg-blue-50 transition-colors"
                 >
+                  <Eye className="h-3.5 w-3.5" />
                   Detalhes
                 </button>
                 {client?.phone && (
@@ -496,49 +585,52 @@ function AppointmentTable({
                     })}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="rounded border border-green-200 px-3 py-1 text-xs font-medium text-[#25D366] hover:bg-green-50"
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-green-200 px-3 py-1.5 text-xs font-medium text-[#25D366] hover:bg-green-50 transition-colors"
                   >
-                    📱 WhatsApp
+                    <MessageCircle className="h-3.5 w-3.5" />
+                    WhatsApp
                   </a>
                 )}
                 {isPending && (
                   <>
                     <button
                       onClick={() => onConfirm(appt)}
-                      className="rounded border border-green-200 px-3 py-1 text-xs font-medium text-green-600 hover:bg-green-50"
+                      className="inline-flex items-center gap-1.5 rounded-lg border border-green-200 px-3 py-1.5 text-xs font-medium text-green-600 hover:bg-green-50 transition-colors"
                     >
+                      <CheckCircle2 className="h-3.5 w-3.5" />
                       Aprovar
                     </button>
                     <button
                       onClick={() => onReschedule(appt)}
-                      className="rounded border border-amber-200 px-3 py-1 text-xs font-medium text-amber-600 hover:bg-amber-50"
+                      className="inline-flex items-center gap-1.5 rounded-lg border border-amber-200 px-3 py-1.5 text-xs font-medium text-amber-600 hover:bg-amber-50 transition-colors"
                     >
+                      <CalendarClock className="h-3.5 w-3.5" />
                       Reagendar
                     </button>
                     <button
                       onClick={() => onUnavailable(appt)}
-                      className="rounded border border-red-200 px-3 py-1 text-xs font-medium text-red-600 hover:bg-red-50"
+                      className="inline-flex items-center gap-1.5 rounded-lg border border-red-200 px-3 py-1.5 text-xs font-medium text-red-600 hover:bg-red-50 transition-colors"
                     >
+                      <XCircle className="h-3.5 w-3.5" />
                       Indisponível
                     </button>
                   </>
                 )}
                 {canAct && (
                   <>
-                    <label className="inline-flex cursor-pointer items-center gap-1.5 rounded border border-blue-200 px-3 py-1 text-xs font-medium text-blue-600 hover:bg-blue-50">
-                      <input
-                        type="checkbox"
-                        className="sr-only peer"
-                        onChange={() => onComplete(appt)}
-                      />
-                      <span className="relative h-4 w-7 rounded-full bg-gray-300 peer-checked:bg-blue-600 transition-colors after:absolute after:top-0.5 after:left-0.5 after:h-3 after:w-3 after:rounded-full after:bg-white after:transition-all peer-checked:after:translate-x-3" />
+                    <button
+                      onClick={() => onComplete(appt)}
+                      className="inline-flex items-center gap-1.5 rounded-lg border border-blue-200 px-3 py-1.5 text-xs font-medium text-blue-600 hover:bg-blue-50 transition-colors"
+                    >
+                      <UserCheck className="h-3.5 w-3.5" />
                       Compareceu
-                    </label>
+                    </button>
                     {isFuture && (
                       <button
                         onClick={() => onCancel(appt)}
-                        className="rounded border border-red-200 px-3 py-1 text-xs font-medium text-red-600 hover:bg-red-50"
+                        className="inline-flex items-center gap-1.5 rounded-lg border border-red-200 px-3 py-1.5 text-xs font-medium text-red-600 hover:bg-red-50 transition-colors"
                       >
+                        <Ban className="h-3.5 w-3.5" />
                         Cancelar
                       </button>
                     )}

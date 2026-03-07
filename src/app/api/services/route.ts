@@ -43,7 +43,7 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "Não autorizado." }, { status: 401 });
     }
 
-    const { name, duration_minutes, price_cents, sort_order, image_url, description, category } =
+    const { name, duration_minutes, price_cents, sort_order, image_url, photos, description, category } =
       await request.json();
 
     if (!name || duration_minutes == null) {
@@ -70,6 +70,7 @@ export async function POST(request: NextRequest) {
         active: true,
         sort_order: sort_order ?? 0,
         image_url: image_url || null,
+        photos: photos || null,
         description: description || null,
         category: category || "geral",
       })

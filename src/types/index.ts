@@ -29,6 +29,7 @@ export interface Service {
   active: boolean;
   sort_order: number;
   image_url?: string;
+  photos?: string[];
   description?: string;
   category?: string;
   created_at: string;

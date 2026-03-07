@@ -16,7 +16,7 @@ export function generateAppointmentReminderLink(data: {
   time: string;
   businessName: string;
 }): string {
-  const message = `Olá ${data.clientName}! 👋\n\nLembrando do seu agendamento:\n📋 ${data.serviceName}\n📅 ${data.date}\n⏰ ${data.time}\n\nAté lá! 😊\n\n— ${data.businessName} via Bokkai`;
+  const message = `Ol\u00e1 ${data.clientName}! \u{1F44B}\n\nLembrando do seu agendamento:\n\u{1F4CB} ${data.serviceName}\n\u{1F4C5} ${data.date}\n\u23F0 ${data.time}\n\nAt\u00e9 l\u00e1! \u{1F60A}\n\n\u2014 ${data.businessName} via Bokkai`;
   return generateWhatsAppLink(data.clientPhone, message);
 }
 
@@ -28,6 +28,6 @@ export function generateBookingConfirmationLink(data: {
   time: string;
   businessName: string;
 }): string {
-  const message = `Olá, ${data.businessName}! ✅ Acabei de confirmar meu agendamento:\n\n💈 ${data.serviceName}\n📅 ${data.date}\n⏰ ${data.time}\n\nAté lá! 😊\n\n— ${data.clientName}`;
+  const message = `Ol\u00e1, ${data.businessName}! \u2705 Acabei de confirmar meu agendamento:\n\n\u{1F488} ${data.serviceName}\n\u{1F4C5} ${data.date}\n\u23F0 ${data.time}\n\nAt\u00e9 l\u00e1! \u{1F60A}\n\n\u2014 ${data.clientName}`;
   return generateWhatsAppLink(data.professionalPhone, message);
 }
