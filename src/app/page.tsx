@@ -1,287 +1,472 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import {
-  CheckCircle,
-  Palette,
-  Gift,
-  Scissors,
-  HeartPulse,
-  Dumbbell,
   ArrowRight,
-  Zap,
+  Calendar,
+  Smartphone,
+  MessageCircle,
   Star,
-  Shield,
+  Users,
+  BarChart3,
+  UserPlus,
+  Settings,
+  Share2,
+  CheckCircle,
 } from "lucide-react";
+import { LandingHeader } from "@/components/landing/LandingHeader";
+import { LandingFooter } from "@/components/landing/LandingFooter";
+import { ViewportFadeIn } from "@/components/ui/animations";
+
+export const metadata: Metadata = {
+  title: "Bokkai — Sua agenda no automático",
+  description:
+    "Plataforma de agendamento online para profissionais. Barbearias, clínicas de estética, pet shops e mais. Seus clientes agendam sozinhos, 24h.",
+  keywords: [
+    "agendamento online",
+    "agenda profissional",
+    "bokkai",
+    "barbearia",
+    "estética",
+    "agendamento",
+  ],
+  openGraph: {
+    title: "Bokkai — Sua agenda no automático",
+    description: "Seus clientes agendam sozinhos, 24h por dia.",
+    type: "website",
+    locale: "pt_BR",
+  },
+};
+
+const features = [
+  {
+    icon: Calendar,
+    title: "Agendamento Online 24h",
+    description:
+      "Seus clientes agendam a qualquer hora, sem precisar te mandar mensagem.",
+    bg: "bg-blue-50",
+    color: "text-blue-600",
+  },
+  {
+    icon: Smartphone,
+    title: "Página Profissional",
+    description:
+      "Sua página personalizada com serviços, preços e avaliações.",
+    bg: "bg-emerald-50",
+    color: "text-emerald-600",
+  },
+  {
+    icon: MessageCircle,
+    title: "WhatsApp Integrado",
+    description:
+      "Confirmações e lembretes automáticos via WhatsApp.",
+    bg: "bg-green-50",
+    color: "text-green-600",
+  },
+  {
+    icon: Star,
+    title: "Avaliações",
+    description:
+      "Clientes avaliam com estrelas e fotos. Social proof que vende.",
+    bg: "bg-yellow-50",
+    color: "text-yellow-600",
+  },
+  {
+    icon: Users,
+    title: "Gestão de Equipe",
+    description:
+      "Adicione membros da equipe e gerencie horários.",
+    bg: "bg-purple-50",
+    color: "text-purple-600",
+  },
+  {
+    icon: BarChart3,
+    title: "Dashboard Completo",
+    description:
+      "Veja agendamentos, clientes e métricas em um só lugar.",
+    bg: "bg-orange-50",
+    color: "text-orange-600",
+  },
+];
+
+const steps = [
+  {
+    icon: UserPlus,
+    title: "Crie sua conta",
+    description: "Cadastro gratuito em 2 minutos",
+  },
+  {
+    icon: Settings,
+    title: "Configure seus serviços",
+    description: "Adicione serviços, preços e horários",
+  },
+  {
+    icon: Share2,
+    title: "Compartilhe seu link",
+    description: "Envie seu link e receba agendamentos",
+  },
+];
+
+const segments = [
+  { emoji: "💈", title: "Barbearias", desc: "Gerencie cortes e agendamentos sem complicação" },
+  { emoji: "🧖‍♀️", title: "Clínicas de Estética", desc: "Procedimentos e consultas organizados" },
+  { emoji: "🐾", title: "Pet Shops", desc: "Banho, tosa e veterinário na hora certa" },
+  { emoji: "🦷", title: "Dentistas", desc: "Consultas e retornos sem fila de espera" },
+  { emoji: "💪", title: "Personal Trainers", desc: "Alunos agendam treinos online" },
+  { emoji: "🎨", title: "Tatuadores", desc: "Sessões organizadas, clientes confirmados" },
+  { emoji: "🧘", title: "Terapeutas", desc: "Agenda tranquila para você e seus pacientes" },
+  { emoji: "📷", title: "Fotógrafos", desc: "Ensaios e sessões agendados com antecedência" },
+];
+
+const testimonials = [
+  {
+    name: "João Mendes",
+    role: "Barbeiro",
+    comment:
+      "Parei de perder tempo respondendo WhatsApp. Agora meus clientes agendam sozinhos!",
+    stars: 5,
+    initials: "JM",
+    color: "bg-blue-500",
+  },
+  {
+    name: "Ana Clara",
+    role: "Esteticista",
+    comment:
+      "Minha agenda nunca esteve tão organizada. Recomendo demais!",
+    stars: 5,
+    initials: "AC",
+    color: "bg-pink-500",
+  },
+  {
+    name: "Carlos Lima",
+    role: "Personal Trainer",
+    comment:
+      "O sistema de avaliações aumentou minha credibilidade. Nota 5 estrelas!",
+    stars: 5,
+    initials: "CL",
+    color: "bg-green-500",
+  },
+];
+
+const planIncludes = [
+  "Agendamentos ilimitados",
+  "Página profissional personalizada",
+  "Confirmações via WhatsApp",
+  "Sistema de avaliações com fotos",
+  "Gestão de equipe",
+  "Dashboard completo",
+];
 
 export default function Home() {
   return (
     <div className="min-h-screen bg-background text-foreground">
-      {/* Header */}
-      <header className="sticky top-0 z-10 bg-primary/95 backdrop-blur-sm border-b border-white/10 px-6 py-4">
-        <div className="mx-auto flex max-w-6xl items-center justify-between">
-          <div className="flex items-center gap-2">
-            <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-secondary/20">
-              <Zap className="h-3.5 w-3.5 text-secondary" />
-            </div>
-            <span className="font-heading text-xl font-bold text-white">Bokkai</span>
-          </div>
-          <nav className="flex items-center gap-3">
-            <Link
-              href="/login"
-              className="text-sm font-medium text-blue-200 hover:text-white transition-colors"
-            >
-              Entrar
-            </Link>
-            <Link
-              href="/register"
-              className="rounded-xl bg-accent px-4 py-2 text-sm font-semibold text-white hover:bg-accent/90 transition-colors shadow-sm"
-            >
-              Comece grátis
-            </Link>
-          </nav>
-        </div>
-      </header>
+      <LandingHeader />
 
       {/* Hero Section */}
       <section className="relative overflow-hidden bg-primary px-6 pt-20 pb-28">
-        {/* Background gradients */}
         <div className="absolute inset-0 overflow-hidden pointer-events-none">
           <div className="absolute -top-40 -right-40 h-80 w-80 rounded-full bg-secondary/10 blur-3xl" />
           <div className="absolute -bottom-20 -left-20 h-80 w-80 rounded-full bg-accent/10 blur-3xl" />
+          <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 h-[500px] w-[500px] rounded-full bg-secondary/5 blur-3xl" />
         </div>
 
         <div className="relative mx-auto max-w-4xl text-center">
           <div className="mb-6 inline-flex items-center gap-2 rounded-full border border-secondary/30 bg-secondary/10 px-4 py-1.5 text-sm font-medium text-secondary">
-            <Star className="h-3.5 w-3.5" />
-            Agendamento online simples e gratuito
+            ✨ Grátis para começar
           </div>
+
           <h1 className="font-heading text-4xl font-extrabold text-white sm:text-5xl lg:text-6xl leading-tight">
-            Seu negócio nunca <br className="hidden sm:block" />
-            <span className="text-secondary">perde um cliente</span>
+            Sua agenda no{" "}
+            <span className="text-secondary">automático.</span>
           </h1>
-          <p className="mt-6 text-lg text-blue-200 max-w-2xl mx-auto">
-            Seus clientes agendam sozinhos, 24h por dia. Você só confirma e atende.
-            Sem complicação, sem mensalidade.
+          <p className="mt-6 text-lg text-blue-200 max-w-2xl mx-auto leading-relaxed">
+            Seus clientes agendam sozinhos, 24h por dia. Sem WhatsApp, sem
+            ligação, sem perder tempo.
           </p>
           <div className="mt-10 flex flex-col gap-3 sm:flex-row sm:justify-center">
             <Link
               href="/register"
-              className="inline-flex items-center justify-center gap-2 rounded-xl bg-accent px-8 py-4 text-base font-bold text-white shadow-lg hover:bg-accent/90 transition-all hover:shadow-xl hover:-translate-y-0.5 active:translate-y-0"
+              className="inline-flex items-center justify-center gap-2 rounded-xl bg-secondary px-8 py-4 text-base font-bold text-white shadow-lg hover:bg-secondary/90 transition-all hover:shadow-xl hover:-translate-y-0.5 active:translate-y-0"
             >
-              Comece grátis agora
+              Começar grátis
               <ArrowRight className="h-4 w-4" />
             </Link>
-            <Link
-              href="/login"
+            <a
+              href="#como-funciona"
               className="inline-flex items-center justify-center gap-2 rounded-xl border border-white/20 bg-white/10 px-8 py-4 text-base font-semibold text-white hover:bg-white/20 transition-all"
             >
-              Já tenho conta
-            </Link>
+              Ver demonstração
+            </a>
           </div>
           <p className="mt-4 text-xs text-blue-300">
             Sem cartão de crédito • Configure em menos de 2 minutos
           </p>
+
+          {/* App Mockup */}
+          <div className="mt-16 mx-auto max-w-2xl">
+            <div className="rounded-2xl border border-white/10 bg-white/5 p-8 backdrop-blur-sm">
+              <div className="grid grid-cols-3 gap-3">
+                {[
+                  { label: "Agendamentos hoje", value: "12", color: "text-secondary" },
+                  { label: "Novos clientes", value: "34", color: "text-accent" },
+                  { label: "Avaliação média", value: "4.9 ⭐", color: "text-yellow-400" },
+                ].map((stat) => (
+                  <div
+                    key={stat.label}
+                    className="rounded-xl bg-white/10 p-4 text-center"
+                  >
+                    <p className={`font-heading text-2xl font-bold ${stat.color}`}>
+                      {stat.value}
+                    </p>
+                    <p className="text-xs text-blue-300 mt-1">{stat.label}</p>
+                  </div>
+                ))}
+              </div>
+              <div className="mt-4 space-y-2">
+                {["João - Corte + Barba - 14:00", "Maria - Escova - 15:30", "Pedro - Barba - 17:00"].map(
+                  (appt) => (
+                    <div
+                      key={appt}
+                      className="flex items-center justify-between rounded-lg bg-white/10 px-4 py-2.5"
+                    >
+                      <span className="text-sm text-white">{appt}</span>
+                      <span className="rounded-full bg-secondary/20 px-2 py-0.5 text-xs text-secondary font-medium">
+                        Confirmado
+                      </span>
+                    </div>
+                  )
+                )}
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* Social Proof Strip */}
+      <section className="bg-white px-6 py-10 border-b border-gray-100">
+        <div className="mx-auto max-w-4xl text-center">
+          <p className="text-sm font-semibold text-gray-500 uppercase tracking-wider mb-6">
+            Feito para profissionais que vivem de agenda
+          </p>
+          <div className="flex flex-wrap items-center justify-center gap-4">
+            {["💈 Barbearias", "🧖‍♀️ Estética", "🐾 Pet Shops", "🦷 Dentistas", "💪 Personal Trainers", "🎨 Tatuadores"].map(
+              (seg) => (
+                <span key={seg} className="text-sm font-medium text-gray-600 bg-gray-50 px-4 py-2 rounded-full border border-gray-100">
+                  {seg}
+                </span>
+              )
+            )}
+          </div>
         </div>
       </section>
 
       {/* Features Section */}
-      <section className="px-6 py-20">
+      <section id="funcionalidades" className="px-6 py-20 bg-background">
         <div className="mx-auto max-w-6xl">
-          <div className="text-center mb-12">
-            <h2 className="font-heading text-3xl font-bold text-primary">
-              Por que escolher o Bokkai?
+          <ViewportFadeIn className="text-center mb-14">
+            <h2 className="font-heading text-3xl font-bold text-primary sm:text-4xl">
+              Tudo que você precisa, sem complicação
             </h2>
-            <p className="mt-3 text-gray-500 max-w-xl mx-auto">
-              Tudo que você precisa para gerenciar seus agendamentos de forma profissional
+            <p className="mt-4 text-gray-500 max-w-xl mx-auto">
+              Uma plataforma completa para gerenciar agendamentos de forma profissional
             </p>
-          </div>
-          <div className="grid grid-cols-1 gap-6 sm:grid-cols-3">
-            {[
-              {
-                icon: CheckCircle,
-                iconBg: "bg-emerald-100 text-emerald-600",
-                title: "Fácil de usar",
-                desc: "Configure em minutos. Sem complicação, sem treinamento necessário.",
-              },
-              {
-                icon: Palette,
-                iconBg: "bg-purple-100 text-purple-600",
-                title: "Personalizável",
-                desc: "Adapte o sistema ao seu negócio. Serviços, horários e muito mais.",
-              },
-              {
-                icon: Gift,
-                iconBg: "bg-orange-100 text-orange-600",
-                title: "Gratuito",
-                desc: "Comece sem pagar nada. Planos premium disponíveis para crescer.",
-              },
-            ].map((feature) => (
-              <div
-                key={feature.title}
-                className="group rounded-2xl border border-gray-100 bg-white p-8 text-center shadow-sm hover:shadow-md hover:-translate-y-1 transition-all duration-200"
-              >
-                <div
-                  className={`mx-auto mb-5 flex h-14 w-14 items-center justify-center rounded-2xl ${feature.iconBg}`}
-                >
-                  <feature.icon className="h-6 w-6" />
+          </ViewportFadeIn>
+
+          <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
+            {features.map((feature, i) => (
+              <ViewportFadeIn key={feature.title} delay={i * 0.07}>
+                <div className="group rounded-2xl border border-gray-100 bg-white p-8 shadow-sm hover:shadow-md hover:-translate-y-1 transition-all duration-200 h-full">
+                  <div
+                    className={`mb-5 flex h-12 w-12 items-center justify-center rounded-xl ${feature.bg}`}
+                  >
+                    <feature.icon className={`h-6 w-6 ${feature.color}`} />
+                  </div>
+                  <h3 className="font-heading text-lg font-semibold text-primary">
+                    {feature.title}
+                  </h3>
+                  <p className="mt-3 text-sm text-gray-600 leading-relaxed">
+                    {feature.description}
+                  </p>
                 </div>
-                <h3 className="font-heading text-lg font-semibold text-primary">
-                  {feature.title}
-                </h3>
-                <p className="mt-3 text-sm text-gray-600 leading-relaxed">{feature.desc}</p>
-              </div>
+              </ViewportFadeIn>
             ))}
           </div>
         </div>
       </section>
 
-      {/* How it works */}
-      <section className="px-6 py-20 bg-gray-50">
-        <div className="mx-auto max-w-4xl text-center">
-          <h2 className="font-heading text-3xl font-bold text-primary mb-4">
-            Como funciona
-          </h2>
-          <p className="text-gray-500 mb-12">Em 3 passos simples</p>
-          <div className="grid grid-cols-1 gap-8 sm:grid-cols-3">
-            {[
-              {
-                step: "1",
-                title: "Crie sua conta",
-                desc: "Cadastre-se grátis e configure seus serviços e horários disponíveis",
-              },
-              {
-                step: "2",
-                title: "Compartilhe seu link",
-                desc: "Envie seu link personalizado para seus clientes via WhatsApp ou Instagram",
-              },
-              {
-                step: "3",
-                title: "Receba agendamentos",
-                desc: "Seus clientes agendam online, você recebe notificações em tempo real",
-              },
-            ].map((step) => (
-              <div key={step.step} className="relative">
-                <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-full bg-primary text-white font-heading font-bold text-lg">
-                  {step.step}
+      {/* How it Works */}
+      <section id="como-funciona" className="px-6 py-20 bg-gray-50">
+        <div className="mx-auto max-w-5xl">
+          <ViewportFadeIn className="text-center mb-14">
+            <h2 className="font-heading text-3xl font-bold text-primary sm:text-4xl">
+              Como funciona
+            </h2>
+            <p className="mt-4 text-gray-500">Em 3 passos simples</p>
+          </ViewportFadeIn>
+
+          <div className="grid grid-cols-1 gap-8 sm:grid-cols-3 relative">
+            {steps.map((step, i) => (
+              <ViewportFadeIn key={step.title} delay={i * 0.1}>
+                <div className="relative flex flex-col items-center text-center">
+                  <div className="relative mb-6 flex h-20 w-20 items-center justify-center rounded-full bg-white border-2 border-secondary/20 shadow-md">
+                    <div className="flex h-14 w-14 items-center justify-center rounded-full bg-secondary/10">
+                      <step.icon className="h-7 w-7 text-secondary" />
+                    </div>
+                    <span className="absolute -top-1 -right-1 flex h-6 w-6 items-center justify-center rounded-full bg-secondary text-xs font-bold text-white">
+                      {i + 1}
+                    </span>
+                  </div>
+                  <h3 className="font-heading text-lg font-semibold text-primary mb-2">
+                    {step.title}
+                  </h3>
+                  <p className="text-sm text-gray-500">{step.description}</p>
                 </div>
-                <h3 className="font-heading font-semibold text-foreground mb-2">{step.title}</h3>
-                <p className="text-sm text-gray-500">{step.desc}</p>
-              </div>
+              </ViewportFadeIn>
             ))}
           </div>
         </div>
       </section>
 
-      {/* Niches Section */}
-      <section className="px-6 py-20 bg-primary">
+      {/* Segments Section */}
+      <section id="segmentos" className="px-6 py-20 bg-primary">
         <div className="mx-auto max-w-6xl">
-          <div className="text-center mb-12">
-            <h2 className="font-heading text-3xl font-bold text-white">
+          <ViewportFadeIn className="text-center mb-14">
+            <h2 className="font-heading text-3xl font-bold text-white sm:text-4xl">
               Feito para o seu negócio
             </h2>
-            <p className="mt-3 text-blue-200">
+            <p className="mt-4 text-blue-200">
               Seja qual for o seu segmento, o Bokkai se adapta a você
             </p>
-          </div>
-          <div className="grid grid-cols-1 gap-5 sm:grid-cols-3">
-            {[
-              {
-                icon: Scissors,
-                title: "Barbearias",
-                desc: "Gerencie cortes, barbas e horários de forma simples e eficiente.",
-                color: "text-secondary",
-                bg: "bg-secondary/10",
-              },
-              {
-                icon: HeartPulse,
-                title: "Clínicas",
-                desc: "Consultas e procedimentos organizados, pacientes satisfeitos.",
-                color: "text-secondary",
-                bg: "bg-secondary/10",
-              },
-              {
-                icon: Dumbbell,
-                title: "Personal Trainers",
-                desc: "Alunos agendam treinos online, você foca no que importa.",
-                color: "text-secondary",
-                bg: "bg-secondary/10",
-              },
-            ].map((niche) => (
-              <div
-                key={niche.title}
-                className="group rounded-2xl bg-white/8 border border-white/10 p-8 text-center hover:bg-white/12 transition-all duration-200"
-              >
-                <div
-                  className={`mx-auto mb-5 flex h-14 w-14 items-center justify-center rounded-2xl ${niche.bg}`}
-                >
-                  <niche.icon className={`h-6 w-6 ${niche.color}`} />
+          </ViewportFadeIn>
+
+          <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
+            {segments.map((seg, i) => (
+              <ViewportFadeIn key={seg.title} delay={i * 0.05}>
+                <div className="rounded-2xl bg-white/[0.08] border border-white/10 p-6 text-center hover:bg-white/[0.12] transition-all duration-200">
+                  <span className="text-3xl">{seg.emoji}</span>
+                  <h3 className="font-heading text-sm font-semibold text-white mt-3 mb-1">
+                    {seg.title}
+                  </h3>
+                  <p className="text-xs text-blue-300 leading-relaxed">{seg.desc}</p>
                 </div>
-                <h3 className="font-heading text-lg font-semibold text-white">{niche.title}</h3>
-                <p className="mt-3 text-sm text-blue-200 leading-relaxed">{niche.desc}</p>
-              </div>
+              </ViewportFadeIn>
             ))}
           </div>
+
+          <ViewportFadeIn className="mt-8 text-center">
+            <p className="text-blue-300 text-sm">E muito mais...</p>
+          </ViewportFadeIn>
         </div>
       </section>
 
-      {/* Trust section */}
-      <section className="px-6 py-16 bg-white">
-        <div className="mx-auto max-w-4xl">
+      {/* Testimonials */}
+      <section id="avaliacoes" className="px-6 py-20 bg-background">
+        <div className="mx-auto max-w-5xl">
+          <ViewportFadeIn className="text-center mb-14">
+            <h2 className="font-heading text-3xl font-bold text-primary sm:text-4xl">
+              O que dizem nossos usuários
+            </h2>
+            <p className="mt-4 text-gray-500">
+              Profissionais que transformaram sua agenda com o Bokkai
+            </p>
+          </ViewportFadeIn>
+
           <div className="grid grid-cols-1 gap-6 sm:grid-cols-3">
-            {[
-              { icon: Shield, title: "100% Seguro", desc: "Dados protegidos com criptografia SSL" },
-              { icon: Zap, title: "Rápido", desc: "Seus clientes agendam em menos de 2 minutos" },
-              { icon: CheckCircle, title: "Sem mensalidade", desc: "Comece sem pagar nada, sem cartão" },
-            ].map((trust) => (
-              <div key={trust.title} className="flex items-center gap-4 p-4">
-                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary/10">
-                  <trust.icon className="h-5 w-5 text-primary" />
+            {testimonials.map((t, i) => (
+              <ViewportFadeIn key={t.name} delay={i * 0.1}>
+                <div className="rounded-2xl border border-gray-100 bg-white p-8 shadow-sm hover:shadow-md transition-shadow">
+                  <div className="flex gap-0.5 mb-4">
+                    {Array.from({ length: t.stars }).map((_, j) => (
+                      <Star key={j} className="h-4 w-4 text-yellow-400 fill-yellow-400" />
+                    ))}
+                  </div>
+                  <p className="text-gray-700 text-sm leading-relaxed mb-6">
+                    &ldquo;{t.comment}&rdquo;
+                  </p>
+                  <div className="flex items-center gap-3">
+                    <div
+                      className={`flex h-10 w-10 items-center justify-center rounded-full ${t.color} text-white font-bold text-sm`}
+                    >
+                      {t.initials}
+                    </div>
+                    <div>
+                      <p className="font-semibold text-foreground text-sm">{t.name}</p>
+                      <p className="text-xs text-gray-500">{t.role}</p>
+                    </div>
+                  </div>
                 </div>
-                <div>
-                  <p className="font-semibold text-foreground text-sm">{trust.title}</p>
-                  <p className="text-xs text-gray-500 mt-0.5">{trust.desc}</p>
-                </div>
-              </div>
+              </ViewportFadeIn>
             ))}
           </div>
         </div>
       </section>
 
-      {/* CTA Section */}
-      <section className="px-6 py-20 bg-gradient-to-br from-primary via-primary to-[#152d4a] text-center">
-        <div className="mx-auto max-w-2xl">
-          <h2 className="font-heading text-3xl font-bold text-white">
-            Pronto para começar?
-          </h2>
-          <p className="mt-4 text-lg text-blue-200">
-            Crie sua conta grátis em menos de 2 minutos e comece a receber agendamentos hoje.
-          </p>
-          <Link
-            href="/register"
-            className="mt-8 inline-flex items-center justify-center gap-2 rounded-xl bg-accent px-10 py-4 text-lg font-bold text-white shadow-xl hover:bg-accent/90 transition-all hover:shadow-2xl hover:-translate-y-0.5 active:translate-y-0"
-          >
-            Comece grátis agora
-            <ArrowRight className="h-5 w-5" />
-          </Link>
+      {/* Pricing Section */}
+      <section id="precos" className="px-6 py-20 bg-gray-50">
+        <div className="mx-auto max-w-md text-center">
+          <ViewportFadeIn>
+            <h2 className="font-heading text-3xl font-bold text-primary sm:text-4xl mb-4">
+              Preços simples e justos
+            </h2>
+            <p className="text-gray-500 mb-10">Comece agora, sem complicação</p>
+
+            <div className="rounded-2xl border-2 border-secondary bg-white p-10 shadow-xl">
+              <div className="mb-2 inline-flex items-center gap-2 rounded-full bg-secondary/10 px-4 py-1.5 text-sm font-semibold text-secondary">
+                🆓 Grátis
+              </div>
+              <div className="mt-4 mb-2">
+                <span className="font-heading text-5xl font-extrabold text-primary">R$0</span>
+                <span className="text-gray-400 ml-2">/mês</span>
+              </div>
+              <p className="text-gray-500 text-sm mb-8">
+                Comece agora, sem cartão de crédito
+              </p>
+
+              <ul className="space-y-3 mb-8 text-left">
+                {planIncludes.map((item) => (
+                  <li key={item} className="flex items-center gap-3 text-sm text-gray-700">
+                    <CheckCircle className="h-4 w-4 shrink-0 text-secondary" />
+                    {item}
+                  </li>
+                ))}
+              </ul>
+
+              <Link
+                href="/register"
+                className="block w-full rounded-xl bg-secondary px-6 py-3.5 text-base font-bold text-white text-center hover:bg-secondary/90 transition-colors shadow-md"
+              >
+                Começar grátis
+              </Link>
+
+              <p className="mt-4 text-xs text-gray-400">
+                Planos pagos com funcionalidades extras em breve
+              </p>
+            </div>
+          </ViewportFadeIn>
         </div>
       </section>
 
-      {/* Footer */}
-      <footer className="bg-foreground px-6 py-10">
-        <div className="mx-auto max-w-6xl">
-          <div className="flex flex-col items-center justify-between gap-4 sm:flex-row">
-            <div className="flex items-center gap-2">
-              <Zap className="h-4 w-4 text-secondary" />
-              <span className="font-heading font-bold text-white">Bokkai</span>
-            </div>
-            <p className="text-sm text-gray-400">
-              © {new Date().getFullYear()} Bokkai. Todos os direitos reservados.
+      {/* Final CTA */}
+      <section className="px-6 py-24 bg-primary text-center">
+        <div className="mx-auto max-w-2xl">
+          <ViewportFadeIn>
+            <h2 className="font-heading text-3xl font-bold text-white sm:text-4xl">
+              Pronto para automatizar sua agenda?
+            </h2>
+            <p className="mt-4 text-lg text-blue-200">
+              Leva menos de 2 minutos. Sem cartão de crédito.
             </p>
-            <p className="text-sm text-gray-500">
-              Agendamento online para micro empreendedores
-            </p>
-          </div>
+            <Link
+              href="/register"
+              className="mt-10 inline-flex items-center justify-center gap-2 rounded-xl bg-secondary px-10 py-4 text-lg font-bold text-white shadow-xl hover:bg-secondary/90 transition-all hover:shadow-2xl hover:-translate-y-0.5 active:translate-y-0"
+            >
+              Criar minha conta grátis
+              <ArrowRight className="h-5 w-5" />
+            </Link>
+          </ViewportFadeIn>
         </div>
-      </footer>
+      </section>
+
+      <LandingFooter />
     </div>
   );
 }
