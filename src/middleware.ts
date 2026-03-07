@@ -1,6 +1,28 @@
 import { type NextRequest, NextResponse } from "next/server";
 import { updateSession } from "@/lib/supabase/middleware";
 import { createServerClient } from "@supabase/ssr";
+import { rateLimit, getClientIp, RATE_LIMITS } from "@/lib/rate-limit";
+
+/** Returns a 429 JSON response with rate-limit headers */
+function rateLimitedResponse(
+  limit: number,
+  remaining: number,
+  resetAt: number
+): NextResponse {
+  const retryAfter = Math.ceil((resetAt - Date.now()) / 1000);
+  return NextResponse.json(
+    { error: "Too many requests. Please try again later." },
+    {
+      status: 429,
+      headers: {
+        "X-RateLimit-Limit": String(limit),
+        "X-RateLimit-Remaining": String(remaining),
+        "X-RateLimit-Reset": String(resetAt),
+        "Retry-After": String(retryAfter),
+      },
+    }
+  );
+}
 
 // Helper: create a one-off Supabase client inside middleware
 function createMiddlewareSupabase(request: NextRequest) {
@@ -39,6 +61,29 @@ export async function middleware(request: NextRequest) {
     pathname === "/termos" ||
     pathname === "/privacidade"
   ) {
+    // Apply rate limiting to API routes
+    if (pathname.startsWith("/api/")) {
+      // Cron routes use API key auth — skip rate limiting
+      if (!pathname.startsWith("/api/cron/")) {
+        const ip = getClientIp(request);
+        let options = RATE_LIMITS.api;
+
+        if (pathname.startsWith("/api/auth/")) {
+          options = RATE_LIMITS.auth;
+        } else if (
+          pathname === "/api/appointments" &&
+          request.method === "POST"
+        ) {
+          options = RATE_LIMITS.booking;
+        }
+
+        const result = rateLimit(`${ip}:${pathname}`, options);
+        if (!result.success) {
+          return rateLimitedResponse(result.limit, result.remaining, result.resetAt);
+        }
+      }
+    }
+
     const { supabaseResponse } = await updateSession(request);
     return supabaseResponse;
   }
