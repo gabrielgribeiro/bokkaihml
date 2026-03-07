@@ -5,6 +5,7 @@ import AppointmentNotification from "@/emails/appointment-notification";
 import AppointmentCancelled from "@/emails/appointment-cancelled";
 import AppointmentReminder from "@/emails/appointment-reminder";
 import CancellationNotification from "@/emails/cancellation-notification";
+import ReviewRequest from "@/emails/review-request";
 import { generateICS } from "@/lib/calendar";
 import { APP_URL } from "@/lib/constants";
 
@@ -218,6 +219,41 @@ export async function sendCancellationNotificationToProfessional(data: {
     from: FROM_ADDRESS,
     to: data.professionalEmail,
     subject: `Agendamento cancelado: ${data.clientName} — ${data.serviceName}`,
+    html,
+  });
+}
+
+export async function sendReviewRequestToClient(data: {
+  clientEmail: string;
+  clientName: string;
+  serviceName: string;
+  date: string;
+  time: string;
+  professionalName: string;
+  businessName: string;
+  appointmentId: string;
+}): Promise<void> {
+  const resend = getResendClient();
+  if (!resend) return;
+
+  const reviewUrl = `${APP_URL}/client/dashboard?review=${data.appointmentId}`;
+
+  const html = await render(
+    ReviewRequest({
+      clientName: data.clientName,
+      serviceName: data.serviceName,
+      date: data.date,
+      time: data.time,
+      professionalName: data.professionalName,
+      businessName: data.businessName,
+      reviewUrl,
+    })
+  );
+
+  await resend.emails.send({
+    from: FROM_ADDRESS,
+    to: data.clientEmail,
+    subject: `Como foi seu serviço de ${data.serviceName}? ⭐`,
     html,
   });
 }

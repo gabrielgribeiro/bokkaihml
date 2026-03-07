@@ -7,6 +7,7 @@ import { formatCurrency } from "@/lib/utils";
 import { BUSINESS_TYPES, TIMEZONE, MAX_BOOKING_MONTHS_AHEAD } from "@/lib/constants";
 import { generateBookingConfirmationLink } from "@/lib/whatsapp";
 import { createClient as createSupabaseClient } from "@/lib/supabase/client";
+import { Star, User, ChevronDown } from "lucide-react";
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -44,6 +45,17 @@ interface BookingWizardProps {
   services: ServicePublic[];
   activeDaysOfWeek: number[];
   blockedDates: string[];
+}
+
+interface ReviewPublic {
+  id: string;
+  rating: number;
+  comment?: string;
+  photos: string[];
+  reply?: string;
+  created_at: string;
+  clients: { name: string; avatar_url?: string } | null;
+  services: { name: string } | null;
 }
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
@@ -466,6 +478,204 @@ function BookingConfirmation({
   );
 }
 
+// ─── Reviews Section ──────────────────────────────────────────────────────────
+
+function ReviewsSection({ professionalId }: { professionalId: string }) {
+  const [reviews, setReviews] = useState<ReviewPublic[]>([]);
+  const [total, setTotal] = useState(0);
+  const [averageRating, setAverageRating] = useState(0);
+  const [totalReviews, setTotalReviews] = useState(0);
+  const [loading, setLoading] = useState(true);
+  const [offset, setOffset] = useState(0);
+  const [lightboxPhoto, setLightboxPhoto] = useState<string | null>(null);
+  const LIMIT = 5;
+
+  useEffect(() => {
+    let cancelled = false;
+    async function fetchReviews() {
+      setLoading(true);
+      try {
+        const params = new URLSearchParams({
+          professional_id: professionalId,
+          limit: String(LIMIT),
+          offset: String(offset),
+        });
+        const res = await fetch(`/api/reviews?${params}`);
+        if (!res.ok || cancelled) return;
+        const data = await res.json();
+        if (cancelled) return;
+        if (offset === 0) {
+          setReviews(data.reviews ?? []);
+        } else {
+          setReviews((prev) => [...prev, ...(data.reviews ?? [])]);
+        }
+        setTotal(data.total ?? 0);
+        setAverageRating(data.average_rating ?? 0);
+        setTotalReviews(data.total_reviews ?? 0);
+      } finally {
+        if (!cancelled) setLoading(false);
+      }
+    }
+    fetchReviews();
+    return () => { cancelled = true; };
+  }, [professionalId, offset]);
+
+  if (!loading && totalReviews === 0) return null;
+
+  return (
+    <section className="mt-8">
+      <h2 className="mb-4 text-lg font-semibold text-foreground">Avaliações</h2>
+
+      {/* Summary */}
+      {totalReviews > 0 && (
+        <div className="flex items-center gap-3 mb-4 rounded-xl bg-amber-50 border border-amber-100 px-4 py-3">
+          <span className="font-heading text-3xl font-bold text-foreground">
+            {averageRating.toFixed(1)}
+          </span>
+          <div>
+            <div className="flex items-center gap-0.5">
+              {[1, 2, 3, 4, 5].map((s) => (
+                <Star
+                  key={s}
+                  size={16}
+                  className={s <= Math.round(averageRating) ? "text-amber-400 fill-amber-400" : "text-gray-300"}
+                />
+              ))}
+            </div>
+            <p className="text-xs text-gray-500 mt-0.5">{totalReviews} avaliações</p>
+          </div>
+        </div>
+      )}
+
+      {/* List */}
+      <div className="space-y-3">
+        {loading && reviews.length === 0 ? (
+          [1, 2, 3].map((i) => (
+            <div key={i} className="rounded-xl border border-gray-200 bg-white p-4 animate-pulse">
+              <div className="flex gap-3 mb-3">
+                <div className="h-8 w-8 rounded-full bg-gray-100" />
+                <div className="flex-1 space-y-1.5">
+                  <div className="h-3 w-24 rounded bg-gray-100" />
+                  <div className="h-3 w-16 rounded bg-gray-100" />
+                </div>
+              </div>
+              <div className="h-3 w-full rounded bg-gray-100" />
+            </div>
+          ))
+        ) : (
+          reviews.map((review) => (
+            <div key={review.id} className="rounded-xl border border-gray-200 bg-white p-4 space-y-2.5">
+              {/* Header */}
+              <div className="flex items-start justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  {review.clients?.avatar_url ? (
+                    <img
+                      src={review.clients.avatar_url}
+                      alt={review.clients.name}
+                      className="h-8 w-8 rounded-full object-cover"
+                    />
+                  ) : (
+                    <div className="h-8 w-8 rounded-full bg-gray-100 flex items-center justify-center">
+                      <User size={14} className="text-gray-400" />
+                    </div>
+                  )}
+                  <div>
+                    <p className="text-sm font-medium text-foreground leading-tight">
+                      {review.clients?.name ?? "Cliente"}
+                    </p>
+                    {review.services?.name && (
+                      <p className="text-xs text-gray-400">{review.services.name}</p>
+                    )}
+                  </div>
+                </div>
+                <div className="text-right shrink-0">
+                  <div className="flex items-center gap-0.5 justify-end">
+                    {[1, 2, 3, 4, 5].map((s) => (
+                      <Star
+                        key={s}
+                        size={12}
+                        className={s <= review.rating ? "text-amber-400 fill-amber-400" : "text-gray-300"}
+                      />
+                    ))}
+                  </div>
+                  <p className="text-xs text-gray-400 mt-0.5">
+                    {new Intl.DateTimeFormat("pt-BR", {
+                      day: "2-digit",
+                      month: "short",
+                      year: "numeric",
+                    }).format(new Date(review.created_at))}
+                  </p>
+                </div>
+              </div>
+
+              {/* Comment */}
+              {review.comment && (
+                <p className="text-sm text-gray-600 leading-relaxed">{review.comment}</p>
+              )}
+
+              {/* Photos */}
+              {review.photos && review.photos.length > 0 && (
+                <div className="flex gap-1.5 flex-wrap">
+                  {review.photos.map((url, i) => (
+                    <button
+                      key={i}
+                      onClick={() => setLightboxPhoto(url)}
+                      className="h-14 w-14 rounded-lg overflow-hidden border border-gray-200 hover:opacity-90 transition-opacity"
+                    >
+                      <img src={url} alt={`Foto ${i + 1}`} className="h-full w-full object-cover" />
+                    </button>
+                  ))}
+                </div>
+              )}
+
+              {/* Professional reply */}
+              {review.reply && (
+                <div className="rounded-lg bg-blue-50 border border-blue-100 p-2.5">
+                  <p className="text-xs font-semibold text-blue-700 mb-1">Resposta do profissional</p>
+                  <p className="text-sm text-blue-800">{review.reply}</p>
+                </div>
+              )}
+            </div>
+          ))
+        )}
+      </div>
+
+      {/* Load more */}
+      {reviews.length < total && (
+        <button
+          onClick={() => setOffset((prev) => prev + LIMIT)}
+          disabled={loading}
+          className="mt-3 flex w-full items-center justify-center gap-1.5 rounded-xl border border-gray-200 py-2.5 text-sm font-medium text-gray-600 hover:bg-gray-50 disabled:opacity-50 transition-colors"
+        >
+          {loading ? (
+            <svg className="h-4 w-4 animate-spin" viewBox="0 0 24 24" fill="none">
+              <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
+              <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
+            </svg>
+          ) : (
+            <ChevronDown size={16} />
+          )}
+          Ver mais avaliações
+        </button>
+      )}
+
+      {/* Lightbox */}
+      {lightboxPhoto && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/80"
+          onClick={() => setLightboxPhoto(null)}
+        >
+          <img
+            src={lightboxPhoto}
+            alt="Foto da avaliação"
+            className="max-h-[90vh] max-w-[90vw] rounded-xl object-contain"
+          />
+        </div>
+      )}
+    </section>
+  );
+}
+
 // ─── Main Wizard ──────────────────────────────────────────────────────────────
 
 export default function BookingWizard({
@@ -801,6 +1011,7 @@ export default function BookingWizard({
                 ))}
               </div>
             )}
+            <ReviewsSection professionalId={professional.id} />
           </section>
         )}
 
