@@ -1,6 +1,7 @@
 import { createClient } from "@/lib/supabase/server";
 import { notFound } from "next/navigation";
 import { Metadata } from "next";
+import { cache } from "react";
 import BookingWizard from "./BookingWizard";
 import TeamBookingPage from "./TeamBookingPage";
 
@@ -8,13 +9,13 @@ interface Props {
   params: Promise<{ slug: string }>;
 }
 
-async function getProfessionalData(slug: string) {
+const getProfessionalData = cache(async (slug: string) => {
   const supabase = await createClient();
 
   const { data: professional } = await supabase
     .from("professionals")
     .select(
-      "id, name, business_name, slug, business_type, description, about, address, phone, logo_url, banner_url, theme_color, instagram, facebook, website, cancellation_policy_minutes, slot_interval_minutes"
+      "id, name, business_name, slug, business_type, description, about, address, phone, logo_url, banner_url, theme_color, instagram, facebook, website, cancellation_policy_minutes, slot_interval_minutes, service_mode"
     )
     .eq("slug", slug)
     .single();
@@ -54,9 +55,9 @@ async function getProfessionalData(slug: string) {
     activeDaysOfWeek,
     blockedDates: blockedDatesList,
   };
-}
+});
 
-async function getTeamData(slug: string) {
+const getTeamData = cache(async (slug: string) => {
   const supabase = await createClient();
 
   const { data: team } = await supabase
@@ -85,12 +86,17 @@ async function getTeamData(slug: string) {
         : m.professionals,
     })),
   };
-}
+});
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { slug } = await params;
 
-  const data = await getProfessionalData(slug);
+  // Parallel: try both lookups at once (cache() deduplicates with the page)
+  const [data, teamData] = await Promise.all([
+    getProfessionalData(slug),
+    getTeamData(slug),
+  ]);
+
   if (data) {
     return {
       title: `Agendar com ${data.professional.business_name} | Bokkai`,
@@ -98,7 +104,6 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     };
   }
 
-  const teamData = await getTeamData(slug);
   if (teamData) {
     return {
       title: `Agendar com ${teamData.team.name} | Bokkai`,
@@ -112,8 +117,12 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 export default async function BookingPage({ params }: Props) {
   const { slug } = await params;
 
-  // Try professional first
-  const data = await getProfessionalData(slug);
+  // Parallel: both cached from generateMetadata call
+  const [data, teamData] = await Promise.all([
+    getProfessionalData(slug),
+    getTeamData(slug),
+  ]);
+
   if (data) {
     return (
       <BookingWizard
@@ -125,8 +134,6 @@ export default async function BookingPage({ params }: Props) {
     );
   }
 
-  // Try team slug
-  const teamData = await getTeamData(slug);
   if (teamData) {
     return (
       <TeamBookingPage

@@ -41,23 +41,21 @@ export default function Sidebar() {
   const [roleLoaded, setRoleLoaded] = useState(false);
 
   useEffect(() => {
-    fetch("/api/teams/role")
-      .then((r) => r.json())
-      .then((data) => {
-        if (data.role) setTeamRole(data.role);
-        setRoleLoaded(true);
-      })
-      .catch(() => setRoleLoaded(true));
-  }, []);
+    async function init() {
+      const [roleRes, statsRes] = await Promise.all([
+        fetch("/api/teams/role"),
+        fetch("/api/appointments/stats"),
+      ]);
 
-  useEffect(() => {
-    fetch("/api/appointments/stats")
-      .then((r) => r.json())
-      .then((data) => {
-        if (data.pending != null) setPendingCount(data.pending);
-      })
-      .catch(() => {});
-  }, [pathname]);
+      const roleData = await roleRes.json().catch(() => ({}));
+      if (roleData.role) setTeamRole(roleData.role);
+      setRoleLoaded(true);
+
+      const statsData = await statsRes.json().catch(() => ({}));
+      if (statsData.pending != null) setPendingCount(statsData.pending);
+    }
+    init();
+  }, []);
 
   const isMember = teamRole === "member";
   const navItems = roleLoaded

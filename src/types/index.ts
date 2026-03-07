@@ -4,7 +4,7 @@ export interface Professional {
   name: string;
   business_name: string;
   slug: string;
-  business_type: 'barbershop' | 'clinic' | 'personal_trainer' | 'other';
+  business_type: 'barbershop' | 'aesthetics' | 'petshop' | 'dentist' | 'personal_trainer' | 'tattoo' | 'therapist' | 'photographer' | 'other';
   description?: string;
   logo_url?: string;
   banner_url?: string;
@@ -15,6 +15,7 @@ export interface Professional {
   website?: string;
   address?: string;
   phone?: string;
+  service_mode: 'presencial' | 'domicilio' | 'hibrido';
   cancellation_policy_minutes: number;
   slot_interval_minutes: 15 | 30 | 45 | 60;
   created_at: string;
@@ -68,6 +69,8 @@ export interface Appointment {
   cancelled_at?: string;
   cancellation_reason?: string;
   notes?: string;
+  service_mode?: string;
+  client_address?: string;
   created_at: string;
 }
 
@@ -106,5 +109,14 @@ export interface Review {
   photos: string[];
   reply?: string;
   replied_at?: string;
+  created_at: string;
+}
+
+export interface ServiceCategory {
+  id: string;
+  professional_id: string;
+  name: string;
+  slug: string;
+  sort_order: number;
   created_at: string;
 }

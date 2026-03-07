@@ -20,6 +20,7 @@ export async function POST(request: NextRequest) {
       phone,
       slot_interval_minutes,
       cancellation_policy_minutes,
+      service_mode,
     } = await request.json();
 
     if (!business_name || !slug) {
@@ -64,6 +65,7 @@ export async function POST(request: NextRequest) {
       phone: phone || null,
       slot_interval_minutes: slot_interval_minutes || 30,
       cancellation_policy_minutes: cancellation_policy_minutes ?? 60,
+      service_mode: service_mode || "presencial",
     };
 
     const { error } = await supabase
@@ -135,19 +137,23 @@ export async function PUT(request: NextRequest) {
       instagram,
       facebook,
       website,
+      service_mode,
     } = await request.json();
+
+    const updateData: Record<string, unknown> = {
+      logo_url: logo_url ?? null,
+      banner_url: banner_url ?? null,
+      about: about || null,
+      theme_color: theme_color || "#1E3A5F",
+      instagram: instagram || null,
+      facebook: facebook || null,
+      website: website || null,
+    };
+    if (service_mode) updateData.service_mode = service_mode;
 
     const { data, error } = await supabase
       .from("professionals")
-      .update({
-        logo_url: logo_url ?? null,
-        banner_url: banner_url ?? null,
-        about: about || null,
-        theme_color: theme_color || "#1E3A5F",
-        instagram: instagram || null,
-        facebook: facebook || null,
-        website: website || null,
-      })
+      .update(updateData)
       .eq("id", user.id)
       .select()
       .single();

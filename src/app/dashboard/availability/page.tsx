@@ -103,51 +103,54 @@ function DayRow({
         day.active ? "bg-white border-gray-200" : "bg-gray-50 border-gray-100"
       }`}
     >
-      <div className="flex flex-wrap items-center gap-4">
-        <div className="flex w-40 items-center gap-3">
-          <Switch
-            checked={day.active}
-            onChange={() => onChange({ ...day, active: !day.active })}
-          />
-          <span
-            className={`text-sm font-medium ${
-              day.active ? "text-foreground" : "text-gray-400"
-            }`}
-          >
-            {DAY_NAMES[day.day_of_week]}
-          </span>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="text-xs font-medium text-gray-400">Início:</span>
-          <TimeSelect
-            value={day.start_time}
-            onChange={(v) => onChange({ ...day, start_time: v })}
-            disabled={!day.active}
-          />
-          <span className="text-xs font-medium text-gray-400">Fim:</span>
-          <TimeSelect
-            value={day.end_time}
-            onChange={(v) => onChange({ ...day, end_time: v })}
-            disabled={!day.active}
-          />
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="text-xs font-medium text-gray-400">Intervalo:</span>
-          <TimeSelect
-            value={day.break_start}
-            onChange={(v) => onChange({ ...day, break_start: v })}
-            disabled={!day.active}
-          />
-          <span className="text-xs font-medium text-gray-400">até</span>
-          <TimeSelect
-            value={day.break_end}
-            onChange={(v) => onChange({ ...day, break_end: v })}
-            disabled={!day.active}
-          />
-        </div>
+      {/* Header: toggle + day name */}
+      <div className="flex items-center gap-3 mb-3 sm:mb-0">
+        <Switch
+          checked={day.active}
+          onChange={() => onChange({ ...day, active: !day.active })}
+        />
+        <span
+          className={`text-sm font-medium ${
+            day.active ? "text-foreground" : "text-gray-400"
+          }`}
+        >
+          {DAY_NAMES[day.day_of_week]}
+        </span>
       </div>
+
+      {/* Time controls - stacked on mobile, inline on desktop */}
+      {day.active && (
+        <div className="mt-3 grid grid-cols-2 sm:grid-cols-4 gap-3 sm:gap-4 pl-0 sm:pl-14">
+          <div className="flex flex-col gap-1">
+            <span className="text-xs font-medium text-gray-400">Início</span>
+            <TimeSelect
+              value={day.start_time}
+              onChange={(v) => onChange({ ...day, start_time: v })}
+            />
+          </div>
+          <div className="flex flex-col gap-1">
+            <span className="text-xs font-medium text-gray-400">Fim</span>
+            <TimeSelect
+              value={day.end_time}
+              onChange={(v) => onChange({ ...day, end_time: v })}
+            />
+          </div>
+          <div className="flex flex-col gap-1">
+            <span className="text-xs font-medium text-gray-400">Intervalo início</span>
+            <TimeSelect
+              value={day.break_start}
+              onChange={(v) => onChange({ ...day, break_start: v })}
+            />
+          </div>
+          <div className="flex flex-col gap-1">
+            <span className="text-xs font-medium text-gray-400">Intervalo fim</span>
+            <TimeSelect
+              value={day.break_end}
+              onChange={(v) => onChange({ ...day, break_end: v })}
+            />
+          </div>
+        </div>
+      )}
     </div>
   );
 }
@@ -383,7 +386,7 @@ export default function AvailabilityPage() {
     <AdminGuard>
     <div className="p-6 md:p-8 max-w-4xl mx-auto">
       {/* ── Availability Schedule ─────────────────────────────── */}
-      <div className="flex items-center justify-between mb-8">
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-8">
         <div>
           <h1 className="font-heading text-2xl font-bold text-foreground">Disponibilidade</h1>
           <p className="mt-1 text-sm text-gray-500">
@@ -393,7 +396,7 @@ export default function AvailabilityPage() {
         <button
           onClick={handleSaveSchedule}
           disabled={savingSchedule || loadingSchedule}
-          className="flex items-center gap-2 rounded-xl bg-primary px-4 py-2.5 text-sm font-semibold text-white hover:bg-primary/90 disabled:opacity-50 transition-colors shadow-sm"
+          className="flex items-center justify-center gap-2 rounded-xl bg-primary px-4 py-2.5 text-sm font-semibold text-white hover:bg-primary/90 disabled:opacity-50 transition-colors shadow-sm w-full sm:w-auto"
         >
           {savingSchedule ? (
             <>
@@ -425,7 +428,7 @@ export default function AvailabilityPage() {
 
       {/* ── Blocked Dates ─────────────────────────────────────── */}
       <div>
-        <div className="flex items-center justify-between mb-4">
+        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-4">
           <div>
             <h2 className="font-heading text-xl font-semibold text-foreground">
               Dias Bloqueados
@@ -436,7 +439,7 @@ export default function AvailabilityPage() {
           </div>
           <button
             onClick={() => setBlockModalOpen(true)}
-            className="flex items-center gap-2 rounded-xl bg-accent px-4 py-2.5 text-sm font-semibold text-white hover:bg-accent/90 transition-colors shadow-sm"
+            className="flex items-center justify-center gap-2 rounded-xl bg-accent px-4 py-2.5 text-sm font-semibold text-white hover:bg-accent/90 transition-colors shadow-sm w-full sm:w-auto"
           >
             <Plus className="h-4 w-4" />
             Bloquear Data
@@ -462,7 +465,8 @@ export default function AvailabilityPage() {
               <p className="text-xs text-gray-400 mt-1">Bloqueie datas para não receber agendamentos</p>
             </div>
           ) : (
-            <table className="w-full text-sm">
+            <>
+            <table className="w-full text-sm hidden md:table">
               <thead className="border-b border-gray-100 bg-gray-50/50 text-left text-xs font-semibold uppercase tracking-wide text-gray-500">
                 <tr>
                   <th className="px-6 py-3">Data</th>
@@ -492,6 +496,24 @@ export default function AvailabilityPage() {
                 ))}
               </tbody>
             </table>
+            {/* Mobile cards */}
+            <div className="md:hidden divide-y divide-gray-50">
+              {blockedDates.map((bd) => (
+                <div key={bd.id} className="flex items-center justify-between px-4 py-3">
+                  <div className="min-w-0">
+                    <p className="text-sm font-medium text-foreground">{formatDate(bd.date)}</p>
+                    <p className="text-xs text-gray-500 truncate">{bd.reason ?? "Sem motivo"}</p>
+                  </div>
+                  <button
+                    onClick={() => setRemovingBlock(bd)}
+                    className="shrink-0 ml-3 inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium text-red-600 hover:bg-red-50 transition-colors"
+                  >
+                    <Trash2 className="h-3.5 w-3.5" />
+                  </button>
+                </div>
+              ))}
+            </div>
+            </>
           )}
         </div>
       </div>

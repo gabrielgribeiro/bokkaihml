@@ -1,4 +1,5 @@
 import { createClient } from "@/lib/supabase/server";
+import { createAdminClient } from "@/lib/supabase/admin";
 import { NextRequest, NextResponse } from "next/server";
 
 export async function DELETE(
@@ -32,10 +33,12 @@ export async function DELETE(
       );
     }
 
-    // Get the member to remove
-    const { data: memberToRemove } = await supabase
+    const admin = createAdminClient();
+
+    // Get the member to remove (include invite_email for pending invites)
+    const { data: memberToRemove } = await admin
       .from("team_members")
-      .select("id, professional_id, role")
+      .select("id, professional_id, role, accepted_at, invite_email")
       .eq("id", id)
       .eq("team_id", myMembership.team_id)
       .maybeSingle();
@@ -55,13 +58,26 @@ export async function DELETE(
       );
     }
 
-    const { error: deleteError } = await supabase
+    // Remove from team_members first
+    const { error: deleteError } = await admin
       .from("team_members")
       .delete()
       .eq("id", id);
 
     if (deleteError) {
       return NextResponse.json({ error: deleteError.message }, { status: 500 });
+    }
+
+    // If the member had accepted (has a real account), delete their professional + auth
+    if (memberToRemove.accepted_at && memberToRemove.professional_id) {
+      // Delete professional record (cascades to services, availability, etc.)
+      await admin
+        .from("professionals")
+        .delete()
+        .eq("id", memberToRemove.professional_id);
+
+      // Delete auth user
+      await admin.auth.admin.deleteUser(memberToRemove.professional_id);
     }
 
     return NextResponse.json({ success: true });

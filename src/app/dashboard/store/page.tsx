@@ -16,6 +16,7 @@ import Image from "next/image";
 import { FadeIn } from "@/components/ui/animations";
 import { uploadImage } from "@/lib/upload";
 import { Professional } from "@/types";
+import { SERVICE_MODES, SERVICE_MODE_ICONS } from "@/lib/constants";
 
 // ── Image Upload Area ─────────────────────────────────────────────────────────
 
@@ -248,6 +249,7 @@ interface StoreFormData {
   instagram: string;
   facebook: string;
   website: string;
+  service_mode: string;
 }
 
 export default function StorePage() {
@@ -265,6 +267,7 @@ export default function StorePage() {
     instagram: "",
     facebook: "",
     website: "",
+    service_mode: "presencial",
   });
 
   const fetchProfessional = useCallback(async () => {
@@ -283,6 +286,7 @@ export default function StorePage() {
           instagram: p.instagram ?? "",
           facebook: p.facebook ?? "",
           website: p.website ?? "",
+          service_mode: p.service_mode ?? "presencial",
         });
       }
     } finally {
@@ -484,8 +488,48 @@ export default function StorePage() {
           </div>
         </FadeIn>
 
-        {/* Section 3: Social Media */}
+        {/* Section 3: Service Mode */}
         <FadeIn delay={0.15}>
+          <div className="rounded-2xl border border-gray-100 bg-white shadow-sm p-6">
+            <h2 className="font-heading text-base font-semibold text-foreground mb-2">
+              Modo de Atendimento
+            </h2>
+            <p className="text-sm text-gray-500 mb-4">
+              Como você realiza seus atendimentos?
+            </p>
+            <div className="grid grid-cols-3 gap-3">
+              {(Object.entries(SERVICE_MODES) as [string, string][]).map(
+                ([value, label]) => (
+                  <button
+                    key={value}
+                    type="button"
+                    onClick={() => setForm({ ...form, service_mode: value })}
+                    className={`flex flex-col items-center gap-2 rounded-xl border-2 p-4 text-center transition-all focus:outline-none focus:ring-2 focus:ring-secondary/30 ${
+                      form.service_mode === value
+                        ? "border-secondary bg-secondary/5"
+                        : "border-gray-200 hover:border-gray-300"
+                    }`}
+                  >
+                    {(() => { const MI = SERVICE_MODE_ICONS[value]; return MI ? <MI className="h-6 w-6" /> : null; })()}
+                    <span className={`text-sm font-medium ${
+                      form.service_mode === value ? "text-secondary" : "text-gray-600"
+                    }`}>
+                      {label}
+                    </span>
+                  </button>
+                )
+              )}
+            </div>
+            <p className="mt-3 text-xs text-gray-400">
+              {form.service_mode === "presencial" && "O cliente vai até o seu local de atendimento."}
+              {form.service_mode === "domicilio" && "Você se desloca até o endereço do cliente."}
+              {form.service_mode === "hibrido" && "O cliente pode escolher entre presencial ou a domicílio."}
+            </p>
+          </div>
+        </FadeIn>
+
+        {/* Section 4: Social Media */}
+        <FadeIn delay={0.2}>
           <div className="rounded-2xl border border-gray-100 bg-white shadow-sm p-6">
             <h2 className="font-heading text-base font-semibold text-foreground mb-5">
               Redes Sociais
@@ -540,8 +584,8 @@ export default function StorePage() {
           </div>
         </FadeIn>
 
-        {/* Section 4: Preview */}
-        <FadeIn delay={0.2}>
+        {/* Section 5: Preview */}
+        <FadeIn delay={0.25}>
           <div className="rounded-2xl border border-gray-100 bg-white shadow-sm p-6">
             <h2 className="font-heading text-base font-semibold text-foreground mb-5">
               Pré-visualização
@@ -557,7 +601,7 @@ export default function StorePage() {
         </FadeIn>
 
         {/* Save Button */}
-        <FadeIn delay={0.25}>
+        <FadeIn delay={0.3}>
           <div className="flex justify-end gap-3">
             <button
               type="submit"

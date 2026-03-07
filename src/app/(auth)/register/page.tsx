@@ -4,8 +4,8 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { createClient } from "@/lib/supabase/client";
-import { BUSINESS_TYPES } from "@/lib/constants";
-import { User, Mail, Lock, Briefcase, AlertCircle } from "lucide-react";
+import { BUSINESS_TYPES, BUSINESS_TYPE_ICONS } from "@/lib/constants";
+import { User, Mail, Lock, AlertCircle, Building2 } from "lucide-react";
 
 export default function RegisterPage() {
   const router = useRouter();
@@ -200,30 +200,31 @@ export default function RegisterPage() {
         </div>
 
         <div className="flex flex-col gap-1">
-          <label htmlFor="businessType" className="text-sm font-medium text-foreground">
+          <label className="text-sm font-medium text-foreground">
             Tipo de negócio
           </label>
-          <div className="relative">
-            <div className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400">
-              <Briefcase className="h-4 w-4" />
-            </div>
-            <select
-              id="businessType"
-              name="businessType"
-              required
-              value={form.businessType}
-              onChange={handleChange}
-              className="h-10 w-full rounded-xl border border-gray-300 bg-white pl-10 pr-3 py-2 text-sm text-foreground transition-all duration-200 focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary appearance-none"
-            >
-              <option value="">Selecione...</option>
-              {(Object.entries(BUSINESS_TYPES) as [keyof typeof BUSINESS_TYPES, string][]).map(
-                ([value, label]) => (
-                  <option key={value} value={value}>
+          <div className="grid grid-cols-3 gap-2 mt-1">
+            {(Object.entries(BUSINESS_TYPES) as [keyof typeof BUSINESS_TYPES, string][]).map(
+              ([value, label]) => (
+                <button
+                  key={value}
+                  type="button"
+                  onClick={() => setForm((prev) => ({ ...prev, businessType: value }))}
+                  className={`flex flex-col items-center gap-1 rounded-xl border-2 p-3 text-center transition-all focus:outline-none focus:ring-2 focus:ring-primary/30 ${
+                    form.businessType === value
+                      ? "border-primary bg-primary/5 shadow-sm"
+                      : "border-gray-200 hover:border-gray-300 hover:bg-gray-50"
+                  }`}
+                >
+                  {(() => { const Icon = BUSINESS_TYPE_ICONS[value] ?? Building2; return <Icon className="h-5 w-5" />; })()}
+                  <span className={`text-xs font-medium leading-tight ${
+                    form.businessType === value ? "text-primary" : "text-gray-600"
+                  }`}>
                     {label}
-                  </option>
-                )
-              )}
-            </select>
+                  </span>
+                </button>
+              )
+            )}
           </div>
         </div>
 

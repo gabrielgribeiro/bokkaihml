@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useState, useCallback, useRef } from "react";
-import { SLOT_INTERVALS } from "@/lib/constants";
+import { SLOT_INTERVALS, SERVICE_MODES, SERVICE_MODE_ICONS, DEFAULT_CATEGORIES_BY_TYPE } from "@/lib/constants";
 import {
   Button,
   Input,
@@ -24,6 +24,7 @@ import {
   UsersRound,
   Trash2,
   Plus,
+  MapPin,
 } from "lucide-react";
 
 interface ServiceDraft {
@@ -161,6 +162,7 @@ export default function OnboardingPage() {
 
   const [slotInterval, setSlotInterval] = useState<15 | 30 | 45 | 60>(30);
   const [cancellationMinutes, setCancellationMinutes] = useState(60);
+  const [serviceMode, setServiceMode] = useState<"presencial" | "domicilio" | "hibrido">("presencial");
 
   const [availabilityDays, setAvailabilityDays] = useState<AvailabilityDay[]>(
     DEFAULT_AVAILABILITY.map((d) => ({ ...d }))
@@ -402,6 +404,7 @@ export default function OnboardingPage() {
           phone: phone || null,
           slot_interval_minutes: slotInterval,
           cancellation_policy_minutes: cancellationMinutes,
+          service_mode: serviceMode,
         }),
       });
 
@@ -410,6 +413,25 @@ export default function OnboardingPage() {
         setError(data.error || "Erro ao salvar os dados do negócio.");
         setLoading(false);
         return;
+      }
+
+      // Auto-create default service categories based on business type
+      try {
+        const profDataRes = await fetch("/api/professionals");
+        if (profDataRes.ok) {
+          const profJson = await profDataRes.json();
+          const businessType = profJson.professional?.business_type || "other";
+          const defaultCats = DEFAULT_CATEGORIES_BY_TYPE[businessType] || DEFAULT_CATEGORIES_BY_TYPE.other;
+          if (defaultCats && defaultCats.length > 0) {
+            await fetch("/api/service-categories/batch", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ categories: defaultCats }),
+            });
+          }
+        }
+      } catch {
+        // Non-blocking — categories can be created later
       }
 
       if (!availabilitySkipped) {
@@ -780,6 +802,38 @@ export default function OnboardingPage() {
                   <p className="mt-1 text-xs text-gray-400">
                     Tempo mínimo de antecedência para cancelar um agendamento.
                   </p>
+                </div>
+
+                <div>
+                  <label className="block text-sm font-medium text-foreground mb-2">
+                    Modo de atendimento
+                  </label>
+                  <p className="text-xs text-gray-400 mb-3">
+                    Como você realiza seus atendimentos?
+                  </p>
+                  <div className="grid grid-cols-3 gap-3">
+                    {(Object.entries(SERVICE_MODES) as [keyof typeof SERVICE_MODES, string][]).map(
+                      ([value, label]) => (
+                        <button
+                          key={value}
+                          type="button"
+                          onClick={() => setServiceMode(value as "presencial" | "domicilio" | "hibrido")}
+                          className={`flex flex-col items-center gap-1.5 rounded-xl border-2 p-3 text-center transition-all focus:outline-none focus:ring-2 focus:ring-secondary/30 ${
+                            serviceMode === value
+                              ? "border-secondary bg-secondary/5"
+                              : "border-gray-200 hover:border-gray-300"
+                          }`}
+                        >
+                          <span className="text-xl">{(() => { const MI = SERVICE_MODE_ICONS[value]; return MI ? <MI className="h-5 w-5" /> : null; })()}</span>
+                          <span className={`text-xs font-medium ${
+                            serviceMode === value ? "text-secondary" : "text-gray-600"
+                          }`}>
+                            {label}
+                          </span>
+                        </button>
+                      )
+                    )}
+                  </div>
                 </div>
               </CardContent>
             </Card>
