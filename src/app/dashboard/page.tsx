@@ -2,6 +2,7 @@ import { createClient } from "@/lib/supabase/server";
 import Link from "next/link";
 import { APP_URL, UPCOMING_APPOINTMENTS_LIMIT } from "@/lib/constants";
 import CopyLinkButton from "./CopyLinkButton";
+import AnalyticsSection from "./AnalyticsSection";
 import { formatCurrency } from "@/lib/utils";
 import { Scissors, Calendar, TrendingUp, Link2, ArrowRight, Clock } from "lucide-react";
 
@@ -65,7 +66,7 @@ async function getDashboardData() {
       .neq("status", "cancelled"),
     supabase
       .from("appointments")
-      .select("services(price_cents)")
+      .select("price_cents, service_id, services(price_cents)")
       .eq("professional_id", user.id)
       .gte("date", monthStartStr)
       .lte("date", monthEndStr)
@@ -77,6 +78,9 @@ async function getDashboardData() {
   const slug = professional?.slug ?? "";
   const appointmentsToday = todayCount ?? 0;
   const revenueMonth = (monthAppointments ?? []).reduce((sum, appt) => {
+    // Use snapshot price if available, fallback to current service price
+    if ((appt as { price_cents?: number | null }).price_cents != null)
+      return sum + (appt as { price_cents: number }).price_cents;
     const svc = Array.isArray(appt.services) ? appt.services[0] : appt.services;
     return sum + ((svc as { price_cents: number } | null)?.price_cents ?? 0);
   }, 0);
@@ -274,6 +278,9 @@ export default async function DashboardPage() {
           </ul>
         )}
       </div>
+
+      {/* Analytics */}
+      <AnalyticsSection />
     </div>
   );
 }

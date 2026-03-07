@@ -5,7 +5,7 @@ export default function SettingsPage() {
       <p className="mt-2 text-gray-600">
         Gerencie as configurações do seu negócio.
       </p>
-      <div className="mt-8 rounded-lg border bg-white p-8 shadow-sm">
+      <div className="mt-8 rounded-2xl border border-gray-100 bg-white p-8 shadow-sm">
         <p className="text-gray-500">Em breve: configurações do perfil, notificações e muito mais.</p>
       </div>
     </div>

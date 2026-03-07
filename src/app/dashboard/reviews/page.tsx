@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState, useCallback } from "react";
-import { Star, MessageSquare, User, ChevronDown } from "lucide-react";
+import { Star, MessageSquare, User } from "lucide-react";
 import { toast } from "sonner";
 import { FadeIn } from "@/components/ui";
 import { formatDate } from "@/lib/utils";
@@ -90,7 +90,7 @@ function ReviewCard({
   }
 
   return (
-    <div className="rounded-xl border border-gray-200 bg-white p-4 shadow-sm space-y-3">
+    <div className="rounded-2xl border border-gray-100 bg-white p-6 shadow-sm space-y-3">
       {/* Header */}
       <div className="flex items-start justify-between gap-3">
         <div className="flex items-center gap-2.5">
@@ -282,8 +282,8 @@ export default function ReviewsDashboardPage() {
   const currentPage = Math.floor(offset / LIMIT) + 1;
 
   return (
-    <div className="space-y-6">
-      <div>
+    <div className="p-6 md:p-8 max-w-6xl mx-auto">
+      <div className="mb-8">
         <h1 className="font-heading text-2xl font-bold text-foreground">Avaliações</h1>
         <p className="text-sm text-gray-500 mt-1">
           Veja o que seus clientes estão dizendo sobre você.
@@ -293,7 +293,7 @@ export default function ReviewsDashboardPage() {
       <FadeIn>
         {/* Summary Card */}
         {totalReviews > 0 && (
-          <div className="rounded-2xl border border-gray-200 bg-white p-5 shadow-sm mb-6">
+          <div className="rounded-2xl border border-gray-100 bg-white p-6 shadow-sm mb-6">
             <div className="flex flex-col sm:flex-row gap-6">
               {/* Average */}
               <div className="flex flex-col items-center justify-center sm:border-r sm:border-gray-100 sm:pr-6 min-w-[120px]">
@@ -319,7 +319,8 @@ export default function ReviewsDashboardPage() {
         )}
 
         {/* Filters */}
-        <div className="flex flex-wrap gap-2 mb-4">
+        <div className="rounded-2xl border border-gray-100 bg-white p-4 shadow-sm mb-6">
+          <div className="flex flex-wrap gap-2">
           <button
             onClick={() => handleRatingFilter(null)}
             className={`rounded-full px-3 py-1 text-sm font-medium transition-colors ${
@@ -344,13 +345,14 @@ export default function ReviewsDashboardPage() {
               <Star size={12} className={ratingFilter === r ? "fill-white text-white" : "fill-amber-400 text-amber-400"} />
             </button>
           ))}
+          </div>
         </div>
 
         {/* List */}
         {loading ? (
-          <div className="space-y-3">
+          <div className="space-y-4">
             {[1, 2, 3].map((i) => (
-              <div key={i} className="rounded-xl border border-gray-200 bg-white p-4 animate-pulse">
+              <div key={i} className="rounded-2xl border border-gray-100 bg-white p-6 animate-pulse">
                 <div className="flex gap-3 mb-3">
                   <div className="h-9 w-9 rounded-full bg-gray-100" />
                   <div className="flex-1 space-y-1.5">
@@ -363,8 +365,10 @@ export default function ReviewsDashboardPage() {
             ))}
           </div>
         ) : reviews.length === 0 ? (
-          <div className="rounded-xl border border-gray-200 bg-white p-8 text-center">
-            <Star className="h-10 w-10 text-gray-300 mx-auto mb-3" />
+          <div className="rounded-2xl border border-gray-100 bg-white p-12 text-center shadow-sm">
+            <div className="flex h-14 w-14 items-center justify-center rounded-full bg-gray-100 text-gray-400 mx-auto mb-3">
+              <Star className="h-6 w-6" />
+            </div>
             <p className="text-sm font-medium text-gray-500">
               {ratingFilter !== null
                 ? `Nenhuma avaliação com ${ratingFilter} estrela${ratingFilter > 1 ? "s" : ""}.`
@@ -375,7 +379,7 @@ export default function ReviewsDashboardPage() {
             </p>
           </div>
         ) : (
-          <div className="space-y-3">
+          <div className="space-y-4">
             {reviews.map((review) => (
               <ReviewCard
                 key={review.id}
@@ -388,13 +392,13 @@ export default function ReviewsDashboardPage() {
 
         {/* Pagination */}
         {totalPages > 1 && (
-          <div className="flex items-center justify-between mt-4">
+          <div className="flex items-center justify-between rounded-2xl border border-gray-100 bg-white px-6 py-3 shadow-sm mt-6">
             <button
               disabled={offset === 0}
               onClick={() => setOffset(Math.max(0, offset - LIMIT))}
-              className="rounded-lg border border-gray-200 px-3 py-1.5 text-sm font-medium text-gray-600 hover:bg-gray-50 disabled:opacity-40 disabled:cursor-not-allowed"
+              className="rounded-lg px-3 py-1.5 text-sm font-medium text-gray-600 hover:bg-gray-50 disabled:opacity-40 disabled:cursor-not-allowed"
             >
-              Anterior
+              ← Anterior
             </button>
             <span className="text-xs text-gray-400">
               Página {currentPage} de {totalPages}
@@ -402,10 +406,9 @@ export default function ReviewsDashboardPage() {
             <button
               disabled={offset + LIMIT >= total}
               onClick={() => setOffset(offset + LIMIT)}
-              className="flex items-center gap-1 rounded-lg border border-gray-200 px-3 py-1.5 text-sm font-medium text-gray-600 hover:bg-gray-50 disabled:opacity-40 disabled:cursor-not-allowed"
+              className="flex items-center gap-1 rounded-lg px-3 py-1.5 text-sm font-medium text-gray-600 hover:bg-gray-50 disabled:opacity-40 disabled:cursor-not-allowed"
             >
-              Próxima
-              <ChevronDown className="h-3.5 w-3.5 -rotate-90" />
+              Próxima →
             </button>
           </div>
         )}

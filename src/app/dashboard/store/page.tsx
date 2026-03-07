@@ -180,7 +180,7 @@ function StorePreview({
     .toUpperCase();
 
   return (
-    <div className="rounded-2xl overflow-hidden border border-gray-200 shadow-sm bg-white max-w-sm mx-auto">
+    <div className="rounded-2xl overflow-hidden border border-gray-100 shadow-sm bg-white max-w-sm mx-auto">
       {/* Banner */}
       <div
         className="relative h-24 w-full"
