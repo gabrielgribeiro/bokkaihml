@@ -4,7 +4,7 @@ import { APP_URL, UPCOMING_APPOINTMENTS_LIMIT } from "@/lib/constants";
 import CopyLinkButton from "./CopyLinkButton";
 import AnalyticsSection from "./AnalyticsSection";
 import { formatCurrency } from "@/lib/utils";
-import { Scissors, Calendar, TrendingUp, Link2, ArrowRight, Clock } from "lucide-react";
+import { Scissors, Calendar, TrendingUp, Link2, ArrowRight, Clock, Star } from "lucide-react";
 
 interface UpcomingAppointment {
   id: string;
@@ -37,6 +37,7 @@ async function getDashboardData() {
     { data: upcomingAppointments },
     { count: todayCount },
     { data: monthAppointments },
+    { data: reviews },
   ] = await Promise.all([
     supabase
       .from("professionals")
@@ -71,6 +72,10 @@ async function getDashboardData() {
       .gte("date", monthStartStr)
       .lte("date", monthEndStr)
       .in("status", ["confirmed", "completed"]),
+    supabase
+      .from("reviews")
+      .select("rating")
+      .eq("professional_id", user.id),
   ]);
 
   const totalServices = services?.length ?? 0;
@@ -85,6 +90,12 @@ async function getDashboardData() {
     return sum + ((svc as { price_cents: number } | null)?.price_cents ?? 0);
   }, 0);
 
+  const totalReviews = reviews?.length ?? 0;
+  const averageRating =
+    totalReviews > 0
+      ? reviews!.reduce((sum, r) => sum + (r.rating as number), 0) / totalReviews
+      : 0;
+
   return {
     totalServices,
     activeServices,
@@ -92,6 +103,8 @@ async function getDashboardData() {
     upcomingAppointments: upcomingAppointments ?? [],
     appointmentsToday,
     revenueMonth,
+    averageRating,
+    totalReviews,
   };
 }
 
@@ -137,6 +150,21 @@ export default async function DashboardPage() {
       href: "/dashboard/appointments",
       linkLabel: "Ver detalhes",
     },
+    {
+      title: "Avaliação da loja",
+      value:
+        data != null && data.totalReviews > 0
+          ? `${data.averageRating.toFixed(2)}/5`
+          : "—",
+      sub:
+        data != null && data.totalReviews > 0
+          ? `${data.totalReviews} cliente${data.totalReviews !== 1 ? "s" : ""}`
+          : "sem avaliações",
+      icon: Star,
+      color: "bg-amber-50 text-amber-500",
+      href: "/dashboard/reviews",
+      linkLabel: "Ver detalhes",
+    },
   ];
 
   return (
@@ -150,7 +178,7 @@ export default async function DashboardPage() {
       </div>
 
       {/* Stats Grid */}
-      <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3 mb-8">
+      <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4 mb-8">
         {statCards.map((card) => (
           <div
             key={card.title}
@@ -177,7 +205,7 @@ export default async function DashboardPage() {
         ))}
 
         {/* Profile link card */}
-        <div className="rounded-2xl border border-gray-100 bg-white p-6 shadow-sm hover:shadow-md transition-shadow duration-200 sm:col-span-2 lg:col-span-1">
+        <div className="rounded-2xl border border-gray-100 bg-white p-6 shadow-sm hover:shadow-md transition-shadow duration-200 sm:col-span-2 lg:col-span-4">
           <div className="flex items-start justify-between">
             <div className="min-w-0 flex-1">
               <p className="text-sm font-medium text-gray-500">Seu link público</p>

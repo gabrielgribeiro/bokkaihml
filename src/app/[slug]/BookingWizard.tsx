@@ -1,12 +1,11 @@
 "use client";
 
 import { useState, useCallback, useEffect } from "react";
-import Link from "next/link";
 import Image from "next/image";
 import { formatCurrency } from "@/lib/utils";
 import { BUSINESS_TYPES, TIMEZONE, MAX_BOOKING_MONTHS_AHEAD } from "@/lib/constants";
 import { createClient as createSupabaseClient } from "@/lib/supabase/client";
-import { Star, User, ChevronDown } from "lucide-react";
+import { Star, User, ChevronDown, ArrowRight, Eye, EyeOff } from "lucide-react";
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -87,7 +86,7 @@ function formatDuration(minutes: number): string {
 
 // ─── Step Indicator ───────────────────────────────────────────────────────────
 
-const STEP_LABELS = ["Serviço", "Data", "Horário", "Dados", "Confirmação"];
+const STEP_LABELS = ["Serviço", "Data", "Horário", "Confirmar"];
 
 function BookingStepper({ step }: { step: number }) {
   return (
@@ -682,6 +681,26 @@ export default function BookingWizard({
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState("");
 
+  // Auth flow state
+  const [authSubStep, setAuthSubStep] = useState<"phone" | "login" | "register" | "done">("phone");
+  const [phoneDDD, setPhoneDDD] = useState("");
+  const [phoneNumber, setPhoneNumber] = useState("");
+  const [authPassword, setAuthPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
+  const [authError, setAuthError] = useState("");
+  const [authLoading, setAuthLoading] = useState(false);
+  const [checkedClientName, setCheckedClientName] = useState("");
+  const [checkedEmailHint, setCheckedEmailHint] = useState("");
+  const [forgotPasswordSent, setForgotPasswordSent] = useState(false);
+  const [forgotPasswordLoading, setForgotPasswordLoading] = useState(false);
+
+  // Registration fields
+  const [regName, setRegName] = useState("");
+  const [regEmail, setRegEmail] = useState("");
+  const [regPassword, setRegPassword] = useState("");
+  const [regGender, setRegGender] = useState("");
+  const [regBirthDate, setRegBirthDate] = useState("");
+
   // Logged-in client state
   const [loggedInClient, setLoggedInClient] = useState<{
     name: string;
@@ -768,6 +787,160 @@ export default function BookingWizard({
     setStep(4);
   }
 
+  // ─── Phone formatting helper ───────────────────────────────────────────────
+
+  function formatPhoneNumberInput(value: string): string {
+    const digits = value.replace(/\D/g, "").slice(0, 9);
+    if (digits.length <= 5) return digits;
+    return `${digits.slice(0, 5)}-${digits.slice(5)}`;
+  }
+
+  function getFullPhone(): string {
+    return phoneDDD + phoneNumber.replace(/\D/g, "");
+  }
+
+  // ─── Auth handlers ─────────────────────────────────────────────────────────
+
+  async function handleCheckPhone() {
+    const fullPhone = getFullPhone();
+    if (fullPhone.length < 10) {
+      setAuthError("Informe um telefone válido com DDD.");
+      return;
+    }
+
+    setAuthLoading(true);
+    setAuthError("");
+
+    try {
+      const res = await fetch("/api/client/check-phone", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ phone: fullPhone }),
+      });
+      const data = await res.json();
+
+      if (data.exists) {
+        setCheckedClientName(data.name);
+        setCheckedEmailHint(data.email_hint);
+        setAuthSubStep("login");
+      } else {
+        setAuthSubStep("register");
+      }
+    } catch {
+      setAuthError("Erro ao verificar telefone. Tente novamente.");
+    } finally {
+      setAuthLoading(false);
+    }
+  }
+
+  async function handleLoginByPhone() {
+    if (!authPassword) {
+      setAuthError("Digite sua senha.");
+      return;
+    }
+
+    setAuthLoading(true);
+    setAuthError("");
+
+    try {
+      const fullPhone = getFullPhone();
+      const res = await fetch("/api/client/login-phone", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ phone: fullPhone, password: authPassword }),
+      });
+      const data = await res.json();
+
+      if (!res.ok) {
+        setAuthError(data.error || "Erro ao fazer login.");
+        return;
+      }
+
+      setLoggedInClient({
+        name: data.client.name,
+        email: data.client.email,
+        phone: data.client.phone,
+      });
+      setClientName(data.client.name);
+      setClientEmail(data.client.email);
+      setClientPhone(data.client.phone ?? "");
+      setAuthSubStep("done");
+    } catch {
+      setAuthError("Erro ao fazer login. Tente novamente.");
+    } finally {
+      setAuthLoading(false);
+    }
+  }
+
+  async function handleForgotPasswordByPhone() {
+    setForgotPasswordLoading(true);
+    setAuthError("");
+
+    try {
+      const fullPhone = getFullPhone();
+      const res = await fetch("/api/client/forgot-password-phone", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ phone: fullPhone }),
+      });
+      const data = await res.json();
+
+      if (!res.ok) {
+        setAuthError(data.error || "Erro ao enviar e-mail de recuperação.");
+        return;
+      }
+
+      setCheckedEmailHint(data.email_hint);
+      setForgotPasswordSent(true);
+    } catch {
+      setAuthError("Erro ao enviar e-mail de recuperação.");
+    } finally {
+      setForgotPasswordLoading(false);
+    }
+  }
+
+  async function handleRegisterClient(e: React.FormEvent) {
+    e.preventDefault();
+    setAuthLoading(true);
+    setAuthError("");
+
+    try {
+      const fullPhone = getFullPhone();
+      const res = await fetch("/api/client/register", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          email: regEmail,
+          password: regPassword,
+          name: regName,
+          phone: fullPhone,
+          gender: regGender || undefined,
+          birth_date: regBirthDate || undefined,
+        }),
+      });
+      const data = await res.json();
+
+      if (!res.ok) {
+        setAuthError(data.error || "Erro ao cadastrar.");
+        return;
+      }
+
+      setLoggedInClient({
+        name: data.client.name,
+        email: data.client.email,
+        phone: data.client.phone,
+      });
+      setClientName(data.client.name);
+      setClientEmail(data.client.email);
+      setClientPhone(data.client.phone ?? "");
+      setAuthSubStep("done");
+    } catch {
+      setAuthError("Erro ao cadastrar. Tente novamente.");
+    } finally {
+      setAuthLoading(false);
+    }
+  }
+
   async function handleConfirm(e: React.FormEvent) {
     e.preventDefault();
     if (!selectedService || !selectedDate || !selectedTime) return;
@@ -828,6 +1001,19 @@ export default function BookingWizard({
     setNotes("");
     setSubmitError("");
     setSlotsError("");
+    // Reset auth state
+    setAuthSubStep("phone");
+    setAuthPassword("");
+    setAuthError("");
+    setShowPassword(false);
+    setForgotPasswordSent(false);
+    setCheckedClientName("");
+    setCheckedEmailHint("");
+    setRegName("");
+    setRegEmail("");
+    setRegPassword("");
+    setRegGender("");
+    setRegBirthDate("");
   }
 
   const businessTypeLabel =
@@ -1059,22 +1245,31 @@ export default function BookingWizard({
           </section>
         )}
 
-        {/* Step 4 — Client Data */}
+        {/* Step 4 — Auth + Confirm */}
         {step === 4 && selectedService && selectedDate && selectedTime && (
           <section>
             <div className="mb-4 flex items-center gap-3">
               <button
-                onClick={() => setStep(3)}
+                onClick={() => {
+                  if (authSubStep === "login" || authSubStep === "register") {
+                    setAuthSubStep("phone");
+                    setAuthError("");
+                    setAuthPassword("");
+                    setForgotPasswordSent(false);
+                  } else {
+                    setStep(3);
+                  }
+                }}
                 className="text-sm text-gray-400 hover:text-primary"
               >
                 ← Voltar
               </button>
               <h2 className="text-lg font-semibold text-foreground">
-                Seus dados
+                {(loggedInClient || authSubStep === "done") ? "Confirmar agendamento" : "Identificação"}
               </h2>
             </div>
 
-            {/* Booking Summary */}
+            {/* Booking Summary — always visible */}
             <div className="mb-5 rounded-xl border border-gray-200 bg-white p-4 shadow-sm">
               <h3 className="mb-2 text-sm font-semibold text-gray-500 uppercase tracking-wide">
                 Resumo
@@ -1103,110 +1298,343 @@ export default function BookingWizard({
               </dl>
             </div>
 
-            {/* Logged-in client info */}
-            {!clientSessionLoading && loggedInClient && (
-              <div className="mb-4 flex items-center justify-between rounded-xl border border-secondary/20 bg-secondary/5 px-4 py-3 text-sm">
-                <span className="text-gray-700">
-                  Logado como <strong>{loggedInClient.name}</strong>
-                </span>
-                <button
-                  type="button"
-                  onClick={async () => {
-                    const supabase = createSupabaseClient();
-                    await supabase.auth.signOut();
-                    setLoggedInClient(null);
-                    setClientName("");
-                    setClientEmail("");
-                    setClientPhone("");
-                  }}
-                  className="text-xs text-secondary hover:underline"
-                >
-                  Não é você? Sair
-                </button>
-              </div>
-            )}
-
-            {/* Login nudge for non-logged users */}
-            {!clientSessionLoading && !loggedInClient && (
-              <div className="mb-4 rounded-xl border border-gray-100 bg-gray-50 px-4 py-3 text-sm text-gray-500">
-                Já tem conta?{" "}
-                <Link
-                  href="/client/login"
-                  className="font-medium text-secondary hover:underline"
-                >
-                  Faça login para agendar mais rápido
-                </Link>
-              </div>
-            )}
-
-            <form onSubmit={handleConfirm} className="space-y-4">
-              <div>
-                <label className="mb-1 block text-sm font-medium text-foreground">
-                  Nome completo <span className="text-red-500">*</span>
-                </label>
-                <input
-                  type="text"
-                  required
-                  value={clientName}
-                  onChange={(e) => setClientName(e.target.value)}
-                  placeholder="Seu nome"
-                  className="w-full rounded-xl border border-gray-200 px-4 py-3 text-sm outline-none transition-colors focus:border-primary focus:ring-1 focus:ring-primary"
-                />
-              </div>
-              <div>
-                <label className="mb-1 block text-sm font-medium text-foreground">
-                  E-mail <span className="text-red-500">*</span>
-                </label>
-                <input
-                  type="email"
-                  required
-                  value={clientEmail}
-                  onChange={(e) => setClientEmail(e.target.value)}
-                  placeholder="seu@email.com"
-                  className="w-full rounded-xl border border-gray-200 px-4 py-3 text-sm outline-none transition-colors focus:border-primary focus:ring-1 focus:ring-primary"
-                />
-              </div>
-              <div>
-                <label className="mb-1 block text-sm font-medium text-foreground">
-                  Telefone / WhatsApp{" "}
-                  <span className="text-gray-400">(recomendado)</span>
-                </label>
-                <input
-                  type="tel"
-                  value={clientPhone}
-                  onChange={(e) => setClientPhone(e.target.value)}
-                  placeholder="(11) 99999-9999"
-                  className="w-full rounded-xl border border-gray-200 px-4 py-3 text-sm outline-none transition-colors focus:border-primary focus:ring-1 focus:ring-primary"
-                />
-              </div>
-              <div>
-                <label className="mb-1 block text-sm font-medium text-foreground">
-                  Observações{" "}
-                  <span className="text-gray-400">(opcional)</span>
-                </label>
-                <textarea
-                  value={notes}
-                  onChange={(e) => setNotes(e.target.value)}
-                  placeholder="Ex: Quero corte degradê"
-                  rows={3}
-                  className="w-full resize-none rounded-xl border border-gray-200 px-4 py-3 text-sm outline-none transition-colors focus:border-primary focus:ring-1 focus:ring-primary"
-                />
-              </div>
-
-              {submitError && (
-                <div className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-600">
-                  {submitError}
+            {clientSessionLoading ? (
+              <div className="py-12 text-center text-gray-400">Carregando…</div>
+            ) : (loggedInClient || authSubStep === "done") ? (
+              /* ── Authenticated: show confirm form ── */
+              <>
+                <div className="mb-4 flex items-center justify-between rounded-xl border border-secondary/20 bg-secondary/5 px-4 py-3 text-sm">
+                  <span className="text-gray-700">
+                    Logado como <strong>{loggedInClient?.name || clientName}</strong>
+                  </span>
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      const supabase = createSupabaseClient();
+                      await supabase.auth.signOut();
+                      setLoggedInClient(null);
+                      setClientName("");
+                      setClientEmail("");
+                      setClientPhone("");
+                      setAuthSubStep("phone");
+                    }}
+                    className="text-xs text-secondary hover:underline"
+                  >
+                    Não é você? Sair
+                  </button>
                 </div>
-              )}
 
-              <button
-                type="submit"
-                disabled={submitting}
-                className="w-full rounded-xl bg-primary py-4 font-semibold text-white transition-colors hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-60"
-              >
-                {submitting ? "Confirmando…" : "Confirmar Agendamento"}
-              </button>
-            </form>
+                <form onSubmit={handleConfirm} className="space-y-4">
+                  <div>
+                    <label className="mb-1 block text-sm font-medium text-foreground">
+                      Observações{" "}
+                      <span className="text-gray-400">(opcional)</span>
+                    </label>
+                    <textarea
+                      value={notes}
+                      onChange={(e) => setNotes(e.target.value)}
+                      placeholder="Ex: Quero corte degradê"
+                      rows={3}
+                      className="w-full resize-none rounded-xl border border-gray-200 px-4 py-3 text-sm outline-none transition-colors focus:border-primary focus:ring-1 focus:ring-primary"
+                    />
+                  </div>
+
+                  {submitError && (
+                    <div className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-600">
+                      {submitError}
+                    </div>
+                  )}
+
+                  <button
+                    type="submit"
+                    disabled={submitting}
+                    className="w-full rounded-xl bg-primary py-4 font-semibold text-white transition-colors hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-60"
+                  >
+                    {submitting ? "Confirmando…" : "Confirmar Agendamento"}
+                  </button>
+                </form>
+              </>
+            ) : (
+              /* ── Not authenticated: auth sub-steps ── */
+              <>
+                {/* Sub-step: Phone input */}
+                {authSubStep === "phone" && (
+                  <div className="space-y-4">
+                    <p className="text-sm text-gray-600">
+                      Informe seu telefone para identificarmos você:
+                    </p>
+                    <div className="flex gap-2">
+                      <div className="w-24">
+                        <label className="mb-1 block text-xs font-medium text-gray-500">
+                          DDD
+                        </label>
+                        <input
+                          type="tel"
+                          inputMode="numeric"
+                          maxLength={2}
+                          value={phoneDDD}
+                          onChange={(e) =>
+                            setPhoneDDD(e.target.value.replace(/\D/g, "").slice(0, 2))
+                          }
+                          placeholder="11"
+                          className="w-full rounded-xl border border-gray-200 px-3 py-3 text-sm text-center outline-none transition-colors focus:border-primary focus:ring-1 focus:ring-primary"
+                        />
+                      </div>
+                      <div className="flex-1">
+                        <label className="mb-1 block text-xs font-medium text-gray-500">
+                          Número
+                        </label>
+                        <input
+                          type="tel"
+                          inputMode="numeric"
+                          maxLength={10}
+                          value={phoneNumber}
+                          onChange={(e) =>
+                            setPhoneNumber(formatPhoneNumberInput(e.target.value))
+                          }
+                          placeholder="99999-9999"
+                          className="w-full rounded-xl border border-gray-200 px-4 py-3 text-sm outline-none transition-colors focus:border-primary focus:ring-1 focus:ring-primary"
+                        />
+                      </div>
+                    </div>
+
+                    {authError && (
+                      <div className="rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-600">
+                        {authError}
+                      </div>
+                    )}
+
+                    <button
+                      type="button"
+                      onClick={handleCheckPhone}
+                      disabled={
+                        authLoading ||
+                        phoneDDD.length < 2 ||
+                        phoneNumber.replace(/\D/g, "").length < 8
+                      }
+                      className="w-full rounded-xl bg-primary py-4 font-semibold text-white transition-colors hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-60 flex items-center justify-center gap-2"
+                    >
+                      {authLoading ? (
+                        "Verificando…"
+                      ) : (
+                        <>
+                          Continuar <ArrowRight className="h-4 w-4" />
+                        </>
+                      )}
+                    </button>
+                  </div>
+                )}
+
+                {/* Sub-step: Login (phone found) */}
+                {authSubStep === "login" && (
+                  <div className="space-y-4">
+                    <div className="rounded-xl border border-green-200 bg-green-50 p-4">
+                      <p className="text-sm font-medium text-green-800">
+                        {"\u{1F44B}"} Olá, {checkedClientName}!
+                      </p>
+                      <p className="mt-1 text-xs text-green-600">
+                        Encontramos sua conta. Digite sua senha para continuar.
+                      </p>
+                    </div>
+
+                    <div>
+                      <label className="mb-1 block text-sm font-medium text-foreground">
+                        Senha
+                      </label>
+                      <div className="relative">
+                        <input
+                          type={showPassword ? "text" : "password"}
+                          value={authPassword}
+                          onChange={(e) => setAuthPassword(e.target.value)}
+                          onKeyDown={(e) => {
+                            if (e.key === "Enter") {
+                              e.preventDefault();
+                              handleLoginByPhone();
+                            }
+                          }}
+                          placeholder="Digite sua senha"
+                          className="w-full rounded-xl border border-gray-200 px-4 py-3 pr-12 text-sm outline-none transition-colors focus:border-primary focus:ring-1 focus:ring-primary"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => setShowPassword(!showPassword)}
+                          className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600"
+                        >
+                          {showPassword ? (
+                            <EyeOff className="h-4 w-4" />
+                          ) : (
+                            <Eye className="h-4 w-4" />
+                          )}
+                        </button>
+                      </div>
+                    </div>
+
+                    {authError && (
+                      <div className="rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-600">
+                        {authError}
+                      </div>
+                    )}
+
+                    {forgotPasswordSent ? (
+                      <div className="rounded-xl border border-blue-200 bg-blue-50 p-3 text-sm text-blue-700">
+                        E-mail de recuperação enviado para{" "}
+                        <strong>{checkedEmailHint}</strong>. Verifique sua caixa
+                        de entrada.
+                      </div>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={handleForgotPasswordByPhone}
+                        disabled={forgotPasswordLoading}
+                        className="text-sm text-secondary hover:underline"
+                      >
+                        {forgotPasswordLoading
+                          ? "Enviando…"
+                          : "Esqueci minha senha"}
+                      </button>
+                    )}
+
+                    <button
+                      type="button"
+                      onClick={handleLoginByPhone}
+                      disabled={authLoading || !authPassword}
+                      className="w-full rounded-xl bg-primary py-4 font-semibold text-white transition-colors hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-60"
+                    >
+                      {authLoading ? "Entrando…" : "Entrar e Continuar"}
+                    </button>
+                  </div>
+                )}
+
+                {/* Sub-step: Register (phone not found) */}
+                {authSubStep === "register" && (
+                  <div className="space-y-4">
+                    <div className="rounded-xl border border-amber-200 bg-amber-50 p-4">
+                      <p className="text-sm font-medium text-amber-800">
+                        Não encontramos uma conta com este telefone.
+                      </p>
+                      <p className="mt-1 text-xs text-amber-600">
+                        Crie sua conta para continuar com o agendamento.
+                      </p>
+                    </div>
+
+                    <form onSubmit={handleRegisterClient} className="space-y-3">
+                      <div>
+                        <label className="mb-1 block text-sm font-medium text-foreground">
+                          Nome completo <span className="text-red-500">*</span>
+                        </label>
+                        <input
+                          type="text"
+                          required
+                          value={regName}
+                          onChange={(e) => setRegName(e.target.value)}
+                          placeholder="Seu nome completo"
+                          className="w-full rounded-xl border border-gray-200 px-4 py-3 text-sm outline-none transition-colors focus:border-primary focus:ring-1 focus:ring-primary"
+                        />
+                      </div>
+
+                      <div>
+                        <label className="mb-1 block text-sm font-medium text-foreground">
+                          E-mail <span className="text-red-500">*</span>
+                        </label>
+                        <input
+                          type="email"
+                          required
+                          value={regEmail}
+                          onChange={(e) => setRegEmail(e.target.value)}
+                          placeholder="seu@email.com"
+                          className="w-full rounded-xl border border-gray-200 px-4 py-3 text-sm outline-none transition-colors focus:border-primary focus:ring-1 focus:ring-primary"
+                        />
+                      </div>
+
+                      <div>
+                        <label className="mb-1 block text-sm font-medium text-foreground">
+                          Telefone
+                        </label>
+                        <input
+                          type="tel"
+                          readOnly
+                          value={`(${phoneDDD}) ${phoneNumber}`}
+                          className="w-full rounded-xl border border-gray-100 bg-gray-50 px-4 py-3 text-sm text-gray-500"
+                        />
+                      </div>
+
+                      <div>
+                        <label className="mb-1 block text-sm font-medium text-foreground">
+                          Senha <span className="text-red-500">*</span>
+                        </label>
+                        <div className="relative">
+                          <input
+                            type={showPassword ? "text" : "password"}
+                            required
+                            minLength={6}
+                            value={regPassword}
+                            onChange={(e) => setRegPassword(e.target.value)}
+                            placeholder="Mínimo 6 caracteres"
+                            className="w-full rounded-xl border border-gray-200 px-4 py-3 pr-12 text-sm outline-none transition-colors focus:border-primary focus:ring-1 focus:ring-primary"
+                          />
+                          <button
+                            type="button"
+                            onClick={() => setShowPassword(!showPassword)}
+                            className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600"
+                          >
+                            {showPassword ? (
+                              <EyeOff className="h-4 w-4" />
+                            ) : (
+                              <Eye className="h-4 w-4" />
+                            )}
+                          </button>
+                        </div>
+                      </div>
+
+                      <div className="grid grid-cols-2 gap-3">
+                        <div>
+                          <label className="mb-1 block text-sm font-medium text-foreground">
+                            Gênero{" "}
+                            <span className="text-gray-400 text-xs">(opcional)</span>
+                          </label>
+                          <select
+                            value={regGender}
+                            onChange={(e) => setRegGender(e.target.value)}
+                            className="w-full rounded-xl border border-gray-200 px-4 py-3 text-sm outline-none transition-colors focus:border-primary focus:ring-1 focus:ring-primary"
+                          >
+                            <option value="">Selecione</option>
+                            <option value="male">Masculino</option>
+                            <option value="female">Feminino</option>
+                            <option value="other">Outro</option>
+                          </select>
+                        </div>
+                        <div>
+                          <label className="mb-1 block text-sm font-medium text-foreground">
+                            Nascimento{" "}
+                            <span className="text-gray-400 text-xs">(opcional)</span>
+                          </label>
+                          <input
+                            type="date"
+                            value={regBirthDate}
+                            onChange={(e) => setRegBirthDate(e.target.value)}
+                            className="w-full rounded-xl border border-gray-200 px-4 py-3 text-sm outline-none transition-colors focus:border-primary focus:ring-1 focus:ring-primary"
+                          />
+                        </div>
+                      </div>
+
+                      {authError && (
+                        <div className="rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-600">
+                          {authError}
+                        </div>
+                      )}
+
+                      <button
+                        type="submit"
+                        disabled={authLoading}
+                        className="w-full rounded-xl bg-primary py-4 font-semibold text-white transition-colors hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-60"
+                      >
+                        {authLoading ? "Cadastrando…" : "Criar Conta e Continuar"}
+                      </button>
+                    </form>
+                  </div>
+                )}
+              </>
+            )}
           </section>
         )}
 
