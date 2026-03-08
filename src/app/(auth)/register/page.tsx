@@ -6,6 +6,7 @@ import { useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { BUSINESS_TYPES, BUSINESS_TYPE_ICONS } from "@/lib/constants";
 import { User, Mail, Lock, AlertCircle, Building2 } from "lucide-react";
+import { GoogleButton } from "@/components/ui/google-button";
 
 export default function RegisterPage() {
   const router = useRouter();
@@ -108,6 +109,17 @@ export default function RegisterPage() {
           {error}
         </div>
       )}
+
+      <GoogleButton mode="register" userType="professional" />
+
+      <div className="relative">
+        <div className="absolute inset-0 flex items-center">
+          <div className="w-full border-t border-gray-200" />
+        </div>
+        <div className="relative flex justify-center text-xs text-gray-400">
+          <span className="bg-white px-2">ou</span>
+        </div>
+      </div>
 
       <form className="space-y-4" onSubmit={handleSubmit}>
         <div className="flex flex-col gap-1">
