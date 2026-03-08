@@ -1,8 +1,8 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useState, useCallback, useRef } from "react";
-import { SLOT_INTERVALS, SERVICE_MODES, SERVICE_MODE_ICONS, DEFAULT_CATEGORIES_BY_TYPE } from "@/lib/constants";
+import { useState, useEffect, useCallback, useRef } from "react";
+import { SLOT_INTERVALS, SERVICE_MODES, SERVICE_MODE_ICONS, DEFAULT_CATEGORIES_BY_TYPE, BUSINESS_TYPES, BUSINESS_TYPE_ICONS } from "@/lib/constants";
 import {
   Button,
   Input,
@@ -13,6 +13,7 @@ import {
   StaggerItem,
 } from "@/components/ui";
 import { toast } from "sonner";
+import { createClient } from "@/lib/supabase/client";
 import {
   Store,
   Settings,
@@ -145,6 +146,7 @@ export default function OnboardingPage() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
 
+  const [businessType, setBusinessType] = useState<keyof typeof BUSINESS_TYPES | "">("");
   const [businessName, setBusinessName] = useState("");
   const [slug, setSlug] = useState("");
   const [slugManuallyEdited, setSlugManuallyEdited] = useState(false);
@@ -182,6 +184,16 @@ export default function OnboardingPage() {
 
   const slugDebounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const teamSlugDebounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  // Pre-fill business_type from user metadata (set during email registration)
+  useEffect(() => {
+    const supabase = createClient();
+    supabase.auth.getUser().then(({ data: { user } }) => {
+      if (user?.user_metadata?.business_type) {
+        setBusinessType(user.user_metadata.business_type as keyof typeof BUSINESS_TYPES);
+      }
+    });
+  }, []);
 
   const checkSlug = useCallback(async (value: string) => {
     if (!value) { setSlugAvailable(null); return; }
@@ -318,6 +330,7 @@ export default function OnboardingPage() {
   }
 
   function validateStep1(): string {
+    if (!businessType) return "Selecione o tipo de negócio.";
     if (!businessName.trim()) return "Informe o nome do negócio.";
     if (!slug) return "Defina um slug para o seu negócio.";
     if (slugAvailable === false) return "Este slug já está em uso. Escolha outro.";
@@ -398,6 +411,7 @@ export default function OnboardingPage() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           business_name: businessName,
+          business_type: businessType,
           slug,
           description: description || null,
           address: fullAddress,
@@ -417,18 +431,13 @@ export default function OnboardingPage() {
 
       // Auto-create default service categories based on business type
       try {
-        const profDataRes = await fetch("/api/professionals");
-        if (profDataRes.ok) {
-          const profJson = await profDataRes.json();
-          const businessType = profJson.professional?.business_type || "other";
-          const defaultCats = DEFAULT_CATEGORIES_BY_TYPE[businessType] || DEFAULT_CATEGORIES_BY_TYPE.other;
-          if (defaultCats && defaultCats.length > 0) {
-            await fetch("/api/service-categories/batch", {
-              method: "POST",
-              headers: { "Content-Type": "application/json" },
-              body: JSON.stringify({ categories: defaultCats }),
-            });
-          }
+        const defaultCats = DEFAULT_CATEGORIES_BY_TYPE[businessType] || DEFAULT_CATEGORIES_BY_TYPE.other;
+        if (defaultCats && defaultCats.length > 0) {
+          await fetch("/api/service-categories/batch", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ categories: defaultCats }),
+          });
         }
       } catch {
         // Non-blocking — categories can be created later
@@ -597,6 +606,46 @@ export default function OnboardingPage() {
                 <h2 className="font-heading text-lg font-semibold text-foreground">
                   Dados do Negócio
                 </h2>
+
+                <div>
+                  <label className="block text-sm font-medium text-foreground mb-2">
+                    Tipo de negócio *
+                  </label>
+                  <div className="grid grid-cols-3 gap-2">
+                    {(Object.entries(BUSINESS_TYPES) as [keyof typeof BUSINESS_TYPES, string][]).map(
+                      ([value, label]) => {
+                        const Icon = BUSINESS_TYPE_ICONS[value];
+                        return (
+                          <button
+                            key={value}
+                            type="button"
+                            onClick={() => setBusinessType(value)}
+                            className={`flex flex-col items-center gap-1 rounded-xl border-2 p-3 text-center transition-all focus:outline-none focus:ring-2 focus:ring-secondary/30 ${
+                              businessType === value
+                                ? "border-secondary bg-secondary/5"
+                                : "border-gray-200 hover:border-gray-300"
+                            }`}
+                          >
+                            {Icon && (
+                              <Icon
+                                className={`h-5 w-5 ${
+                                  businessType === value ? "text-secondary" : "text-gray-400"
+                                }`}
+                              />
+                            )}
+                            <span
+                              className={`text-xs font-medium leading-tight ${
+                                businessType === value ? "text-secondary" : "text-gray-600"
+                              }`}
+                            >
+                              {label}
+                            </span>
+                          </button>
+                        );
+                      }
+                    )}
+                  </div>
+                </div>
 
                 <Input
                   label="Nome do negócio *"
