@@ -1,147 +1,200 @@
-# Bokkai
+<div align="center">
+  <h1>📅 Bokkai</h1>
+  <p><strong>Agendamento online para micro empreendedores</strong></p>
+  <p>Seus clientes agendam sozinhos, 24h por dia. Você só confirma e atende.</p>
+  
+  <br />
+  
+  ![Next.js](https://img.shields.io/badge/Next.js-15-black?logo=next.js)
+  ![TypeScript](https://img.shields.io/badge/TypeScript-5-blue?logo=typescript)
+  ![Tailwind](https://img.shields.io/badge/Tailwind-3.4-38bdf8?logo=tailwindcss)
+  ![Supabase](https://img.shields.io/badge/Supabase-PostgreSQL-3ecf8e?logo=supabase)
+</div>
 
-Agendamento online para micro empreendedores. Seus clientes agendam sozinhos, 24h por dia. Você só confirma e atende.
+---
 
-## Tech Stack
+## ✨ Features
 
-- **Framework**: Next.js 15 (App Router)
-- **Language**: TypeScript
-- **Styling**: Tailwind CSS + shadcn/ui
-- **Database**: Supabase (PostgreSQL)
-- **Auth**: Supabase Auth
-- **Email**: Resend + React Email
+- 🔐 **Autenticação** — Login/registro para profissionais e clientes
+- 📆 **Agendamento público** — Clientes agendam via link personalizado (`/seu-negocio`)
+- ⏰ **Disponibilidade flexível** — Configure horários por dia da semana, com intervalos
+- 🛠️ **Gestão de serviços** — CRUD completo com categorias, preços e duração
+- 📧 **Notificações por e-mail** — Confirmação de agendamento com .ics
+- 👥 **Equipes** — Convide colaboradores e compartilhe uma página de agendamento
+- ⭐ **Avaliações** — Clientes avaliam após atendimento
+- 🎨 **Personalização** — Logo, banner, cores e redes sociais
 
-## Getting Started
+---
 
-### Prerequisites
+## 🚀 Tech Stack
+
+| Camada | Tecnologia |
+|--------|------------|
+| **Framework** | [Next.js 15](https://nextjs.org/) (App Router) |
+| **Linguagem** | [TypeScript](https://www.typescriptlang.org/) |
+| **Estilização** | [Tailwind CSS](https://tailwindcss.com/) + [shadcn/ui](https://ui.shadcn.com/) |
+| **Banco de dados** | [Supabase](https://supabase.com/) (PostgreSQL) |
+| **Autenticação** | Supabase Auth |
+| **E-mail** | [Resend](https://resend.com/) + React Email |
+| **Deploy** | [Vercel](https://vercel.com/) |
+
+---
+
+## 📦 Instalação
+
+### Pré-requisitos
 
 - Node.js 18.17+
-- npm or yarn
-- Supabase account
-- Resend account (optional, for email notifications)
+- npm, yarn ou pnpm
+- Conta no [Supabase](https://supabase.com/)
+- Conta no [Resend](https://resend.com/) (opcional)
 
-### Installation
+### Setup
 
-1. Clone the repository:
 ```bash
-git clone https://github.com/your-org/bokkai.git
+# 1. Clone o repositório
+git clone https://github.com/gabrielgribeiro/bokkai.git
 cd bokkai
-```
 
-2. Install dependencies:
-```bash
+# 2. Instale as dependências
 npm install
-```
 
-3. Set up environment variables:
-```bash
+# 3. Configure as variáveis de ambiente
 cp .env.local.example .env.local
 ```
 
-Edit `.env.local` with your Supabase credentials and (optionally) Resend API key.
+Edite o `.env.local`:
 
-4. Set up the database:
-   - Create a new Supabase project
-   - Run the SQL from `supabase/schema.sql` in the Supabase SQL editor
+```env
+NEXT_PUBLIC_SUPABASE_URL=https://seu-projeto.supabase.co
+NEXT_PUBLIC_SUPABASE_ANON_KEY=sua-anon-key
+SUPABASE_SERVICE_ROLE_KEY=sua-service-role-key
+RESEND_API_KEY=re_xxxxxxxxxxxx  # opcional
+```
 
-5. Run the development server:
+### Banco de dados
+
+```bash
+# No Supabase SQL Editor, execute na ordem:
+
+# 1. Para CRIAR o banco (primeira vez ou após reset):
+supabase/database_create.sql
+
+# 2. Para RESETAR o banco (apagar tudo):
+supabase/database_drop.sql
+```
+
+### Rodar o projeto
+
 ```bash
 npm run dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser.
+Acesse [http://localhost:3000](http://localhost:3000)
 
-## Email Notifications (Resend)
+---
 
-Bokkai sends transactional emails for:
-- **Booking confirmation** — sent to the client with a `.ics` calendar attachment
-- **New booking notification** — sent to the professional when a client books
-- **Cancellation** — sent to the client when the professional cancels
-
-### Setup
-
-1. Create a free account at [resend.com](https://resend.com)
-2. Get your API key
-3. Add to your `.env.local`:
-```
-RESEND_API_KEY=re_xxxxxxxxxxxx
-```
-
-If `RESEND_API_KEY` is not set, emails are silently disabled — nothing breaks.
-
-The sender address is `noreply@bokkai.com.br` (verified domain on Resend).
-
-## Teams
-
-Professionals can collaborate by creating a **team**. A team has a unique slug that clients can use to book with any member.
-
-### How it works
-
-1. A professional creates a team at `/dashboard/team`
-2. They invite other professionals by email
-3. Invitees accept via their own `/dashboard/team` page
-4. The team's public slug (e.g. `/studio-silva`) shows all members for clients to choose from
-
-## Project Structure
+## 🗂️ Estrutura do Projeto
 
 ```
-src/
-├── app/
-│   ├── (auth)/
-│   │   ├── login/       # Login page
-│   │   └── register/    # Registration page
-│   ├── dashboard/       # Professional dashboard
-│   │   ├── services/    # Service management
-│   │   ├── availability/ # Availability settings
-│   │   └── settings/    # Business settings
-│   ├── [slug]/          # Public booking page
-│   └── api/
-│       └── health/      # Health check endpoint
-├── lib/
-│   ├── supabase/        # Supabase client utilities
-│   ├── utils.ts         # Utility functions
-│   └── constants.ts     # App constants
-└── types/
-    └── index.ts         # TypeScript interfaces
+bokkai/
+├── src/
+│   ├── app/
+│   │   ├── (auth)/           # Páginas de login/registro
+│   │   ├── (client)/         # Área do cliente
+│   │   ├── dashboard/        # Dashboard do profissional
+│   │   │   ├── appointments/ # Gestão de agendamentos
+│   │   │   ├── services/     # Gestão de serviços
+│   │   │   ├── availability/ # Configuração de horários
+│   │   │   ├── settings/     # Configurações do negócio
+│   │   │   └── team/         # Gestão de equipe
+│   │   ├── [slug]/           # Página pública de agendamento
+│   │   └── api/              # API Routes
+│   ├── components/           # Componentes React
+│   ├── lib/                  # Utilitários e clients
+│   └── types/                # TypeScript types
+├── supabase/
+│   ├── database_create.sql   # Script para criar o banco
+│   └── database_drop.sql     # Script para resetar o banco
+└── public/                   # Assets estáticos
 ```
 
-## Features
+---
 
-- 📅 Online booking system
-- 👔 Professional dashboard
-- 🔐 Authentication with Supabase
-- 📱 Responsive design
-- 🎨 Custom branding
-- 📧 E-mail notifications (booking, cancellation) with `.ics` attachment
-- 👥 Team management (multi-professional bookings)
-- 💬 WhatsApp reminder links
+## 🗄️ Banco de Dados
 
-## Roadmap
+O Bokkai usa **apenas 2 scripts SQL** para gerenciar o banco:
 
-### v1 — MVP
-- [x] Project setup (Next.js 15, TypeScript, Tailwind, shadcn/ui)
-- [x] Database schema (Supabase / PostgreSQL)
-- [x] Landing page
-- [ ] Authentication (sign up, login, logout)
-- [ ] Professional onboarding flow
-- [ ] Services CRUD
-- [ ] Availability management
-- [ ] Public booking page (`/[slug]`)
-- [ ] Appointment creation
+| Arquivo | Descrição |
+|---------|-----------|
+| `database_create.sql` | Cria todas as tabelas, indexes, RLS policies e storage buckets |
+| `database_drop.sql` | Remove tudo (use para reset completo) |
 
-### v2 — Core Features
-- [ ] Email notifications (booking confirmation, reminders)
-- [ ] Appointment cancellation with policy enforcement
-- [ ] Client history
-- [ ] Dashboard analytics (appointments today/week, revenue)
-- [ ] Blocked dates management
+### Tabelas principais
 
-### v3 — Growth
-- [ ] Payment integration (Stripe / Pix)
-- [ ] Premium plans
-- [ ] Multi-language support
-- [ ] PWA / mobile app
+- `professionals` — Perfis dos profissionais
+- `clients` — Dados dos clientes
+- `services` — Serviços oferecidos
+- `service_categories` — Categorias de serviços
+- `availability` — Horários disponíveis
+- `appointments` — Agendamentos
+- `blocked_dates` — Datas bloqueadas
+- `teams` — Equipes
+- `team_members` — Membros das equipes
+- `reviews` — Avaliações
 
-## License
+---
 
-MIT
+## 📧 E-mails (Resend)
+
+O Bokkai envia e-mails para:
+
+- ✅ **Confirmação de agendamento** — Com arquivo .ics para o calendário
+- ✅ **Novo agendamento** — Notifica o profissional
+- ✅ **Cancelamento** — Informa o cliente
+
+Se `RESEND_API_KEY` não estiver configurada, os e-mails são silenciosamente desabilitados.
+
+---
+
+## 👥 Equipes
+
+Profissionais podem criar equipes para colaboração:
+
+1. Crie uma equipe em `/dashboard/team`
+2. Convide membros por e-mail
+3. Membros aceitam o convite
+4. A página pública da equipe (`/nome-da-equipe`) mostra todos os membros
+
+---
+
+## 🛣️ Roadmap
+
+### v1 — MVP ✅
+- [x] Setup do projeto
+- [x] Autenticação
+- [x] Onboarding do profissional
+- [x] CRUD de serviços
+- [x] Configuração de disponibilidade
+- [x] Página pública de agendamento
+- [x] Criação de agendamentos
+- [x] Notificações por e-mail
+
+### v2 — Em desenvolvimento 🚧
+- [x] Sistema de avaliações
+- [x] Categorias de serviços
+- [x] Equipes
+- [ ] Dashboard analytics
+- [ ] Histórico do cliente
+
+### v3 — Futuro 🔮
+- [ ] Pagamentos (Stripe/Pix)
+- [ ] Planos premium
+- [ ] PWA / App mobile
+- [ ] Multi-idioma
+
+---
+
+## 📄 Licença
+
+MIT © [Gabriel Ribeiro](https://github.com/gabrielgribeiro)

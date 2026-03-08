@@ -1,2 +1,0 @@
--- Migration: add reminder_sent_at column to appointments table
-ALTER TABLE appointments ADD COLUMN IF NOT EXISTS reminder_sent_at TIMESTAMPTZ;
