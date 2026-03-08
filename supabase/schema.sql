@@ -11,6 +11,12 @@ CREATE TABLE professionals (
   business_type TEXT NOT NULL CHECK (business_type IN ('barbershop', 'aesthetics', 'petshop', 'dentist', 'personal_trainer', 'tattoo', 'therapist', 'photographer', 'other')),
   description TEXT,
   logo_url TEXT,
+  banner_url TEXT,
+  about TEXT,
+  theme_color TEXT DEFAULT '#1E3A5F',
+  instagram TEXT,
+  facebook TEXT,
+  website TEXT,
   address TEXT,
   phone TEXT,
   service_mode TEXT NOT NULL DEFAULT 'presencial' CHECK (service_mode IN ('presencial', 'domicilio', 'hibrido')),
@@ -28,6 +34,10 @@ CREATE TABLE services (
   price_cents INTEGER NOT NULL DEFAULT 0,
   active BOOLEAN NOT NULL DEFAULT TRUE,
   sort_order INTEGER NOT NULL DEFAULT 0,
+  image_url TEXT,
+  description TEXT,
+  photos TEXT[],
+  category TEXT DEFAULT 'geral',
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
@@ -47,9 +57,13 @@ CREATE TABLE availability (
 -- Clients table
 CREATE TABLE clients (
   id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+  auth_id UUID UNIQUE,
   email TEXT UNIQUE NOT NULL,
   name TEXT NOT NULL,
   phone TEXT,
+  avatar_url TEXT,
+  gender TEXT CHECK (gender IN ('male', 'female', 'other')),
+  birth_date DATE,
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
@@ -62,12 +76,14 @@ CREATE TABLE appointments (
   date DATE NOT NULL,
   start_time TIME NOT NULL,
   end_time TIME NOT NULL,
-  status TEXT NOT NULL DEFAULT 'confirmed' CHECK (status IN ('confirmed', 'cancelled', 'completed')),
+  status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'confirmed', 'cancelled', 'completed')),
   cancelled_at TIMESTAMPTZ,
   cancellation_reason TEXT,
   notes TEXT,
   service_mode TEXT DEFAULT 'presencial',
   client_address TEXT,
+  price_cents INTEGER,
+  reminder_sent_at TIMESTAMPTZ,
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
@@ -104,11 +120,27 @@ CREATE TABLE service_categories (
 CREATE TABLE team_members (
   id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
   team_id UUID NOT NULL REFERENCES teams(id) ON DELETE CASCADE,
-  professional_id UUID NOT NULL REFERENCES professionals(id) ON DELETE CASCADE,
+  professional_id UUID REFERENCES professionals(id) ON DELETE CASCADE,
   role TEXT NOT NULL CHECK (role IN ('owner', 'admin', 'member')),
+  invite_token TEXT UNIQUE,
+  invite_email TEXT,
   invited_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-  accepted_at TIMESTAMPTZ,
-  UNIQUE(team_id, professional_id)
+  accepted_at TIMESTAMPTZ
+);
+
+-- Reviews table
+CREATE TABLE reviews (
+  id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+  appointment_id UUID NOT NULL UNIQUE REFERENCES appointments(id) ON DELETE CASCADE,
+  professional_id UUID NOT NULL REFERENCES professionals(id) ON DELETE CASCADE,
+  client_id UUID NOT NULL REFERENCES clients(id) ON DELETE CASCADE,
+  service_id UUID NOT NULL REFERENCES services(id) ON DELETE CASCADE,
+  rating INTEGER NOT NULL CHECK (rating BETWEEN 1 AND 5),
+  comment TEXT,
+  photos TEXT[] DEFAULT '{}',
+  reply TEXT,
+  replied_at TIMESTAMPTZ,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
 -- Indexes
@@ -122,6 +154,11 @@ CREATE INDEX idx_teams_slug ON teams(slug);
 CREATE INDEX idx_team_members_team ON team_members(team_id);
 CREATE INDEX idx_team_members_professional ON team_members(professional_id);
 CREATE INDEX idx_service_categories_professional ON service_categories(professional_id);
+CREATE UNIQUE INDEX idx_team_members_unique_professional ON team_members(team_id, professional_id) WHERE professional_id IS NOT NULL;
+CREATE INDEX idx_team_members_invite_token ON team_members(invite_token);
+CREATE INDEX idx_reviews_professional ON reviews(professional_id);
+CREATE INDEX idx_reviews_client ON reviews(client_id);
+CREATE INDEX idx_reviews_appointment ON reviews(appointment_id);
 
 -- Row Level Security
 ALTER TABLE professionals ENABLE ROW LEVEL SECURITY;
@@ -133,6 +170,7 @@ ALTER TABLE blocked_dates ENABLE ROW LEVEL SECURITY;
 ALTER TABLE teams ENABLE ROW LEVEL SECURITY;
 ALTER TABLE team_members ENABLE ROW LEVEL SECURITY;
 ALTER TABLE service_categories ENABLE ROW LEVEL SECURITY;
+ALTER TABLE reviews ENABLE ROW LEVEL SECURITY;
 
 -- RLS Policies
 -- Professionals: users can only access their own record
@@ -228,3 +266,70 @@ CREATE POLICY "service_categories_select" ON service_categories
 
 CREATE POLICY "service_categories_manage_own" ON service_categories
   FOR ALL USING (auth.uid()::text = professional_id::text);
+
+-- Professionals: public read for booking pages
+CREATE POLICY "professionals_public_select" ON professionals
+  FOR SELECT USING (TRUE);
+
+-- Clients: auth-based access
+CREATE POLICY "clients_select_auth" ON clients
+  FOR SELECT USING (auth.uid() = auth_id);
+
+CREATE POLICY "clients_update_auth" ON clients
+  FOR UPDATE USING (auth.uid() = auth_id);
+
+CREATE POLICY "clients_delete_auth" ON clients
+  FOR DELETE USING (auth.uid() = auth_id);
+
+CREATE POLICY "clients_select_for_booking" ON clients
+  FOR SELECT USING (TRUE);
+
+CREATE POLICY "clients_update_for_booking" ON clients
+  FOR UPDATE USING (TRUE);
+
+-- Appointments: client access and public booking
+CREATE POLICY "appointments_select_client" ON appointments
+  FOR SELECT USING (
+    client_id IN (
+      SELECT id FROM clients WHERE auth_id = auth.uid()
+    )
+  );
+
+CREATE POLICY "appointments_public_select_for_slots" ON appointments
+  FOR SELECT USING (TRUE);
+
+CREATE POLICY "appointments_insert_booking" ON appointments
+  FOR INSERT WITH CHECK (TRUE);
+
+-- Reviews: public read, client insert/update, professional reply
+CREATE POLICY "reviews_select_public" ON reviews
+  FOR SELECT USING (TRUE);
+
+CREATE POLICY "reviews_insert_client" ON reviews
+  FOR INSERT WITH CHECK (
+    client_id IN (
+      SELECT id FROM clients WHERE auth_id::text = auth.uid()::text
+    )
+  );
+
+CREATE POLICY "reviews_update_client" ON reviews
+  FOR UPDATE USING (
+    client_id IN (
+      SELECT id FROM clients WHERE auth_id::text = auth.uid()::text
+    )
+  );
+
+CREATE POLICY "reviews_reply_professional" ON reviews
+  FOR UPDATE USING (auth.uid()::text = professional_id::text);
+
+-- Storage buckets
+INSERT INTO storage.buckets (id, name, public) VALUES ('logos', 'logos', true) ON CONFLICT DO NOTHING;
+INSERT INTO storage.buckets (id, name, public) VALUES ('banners', 'banners', true) ON CONFLICT DO NOTHING;
+INSERT INTO storage.buckets (id, name, public) VALUES ('services', 'services', true) ON CONFLICT DO NOTHING;
+INSERT INTO storage.buckets (id, name, public) VALUES ('reviews', 'reviews', true) ON CONFLICT DO NOTHING;
+
+-- Storage policies
+CREATE POLICY "allow_all_logos" ON storage.objects FOR ALL USING (bucket_id = 'logos') WITH CHECK (bucket_id = 'logos');
+CREATE POLICY "allow_all_banners" ON storage.objects FOR ALL USING (bucket_id = 'banners') WITH CHECK (bucket_id = 'banners');
+CREATE POLICY "allow_all_services_storage" ON storage.objects FOR ALL USING (bucket_id = 'services') WITH CHECK (bucket_id = 'services');
+CREATE POLICY "allow_all_reviews_storage" ON storage.objects FOR ALL USING (bucket_id = 'reviews') WITH CHECK (bucket_id = 'reviews');
