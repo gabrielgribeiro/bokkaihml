@@ -54,7 +54,7 @@ interface AppointmentWithDetails {
   } | null;
 }
 
-type DashboardTab = "upcoming" | "history" | "profile";
+type DashboardTab = "upcoming" | "history" | "reviews" | "recent" | "profile";
 
 const MAX_REVIEW_COMMENT_LENGTH = 500;
 
@@ -979,6 +979,231 @@ function ProfileTab({ client, onUpdated }: { client: Client; onUpdated: (c: Clie
   );
 }
 
+// ─── Reviews Tab ──────────────────────────────────────────────────────────────
+
+function ReviewsTab() {
+  const [reviews, setReviews] = useState<
+    {
+      id: string;
+      rating: number;
+      comment?: string;
+      created_at: string;
+      appointment_id: string;
+      professional_name?: string;
+      business_name?: string;
+      service_name?: string;
+    }[]
+  >([]);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    // Fetch all completed appointments to get appointment_ids, then fetch reviews
+    fetch("/api/client/appointments?status=completed&limit=100")
+      .then((r) => r.json())
+      .then(async (data) => {
+        const appts: {
+          id: string;
+          date: string;
+          services: { name: string } | null;
+          professionals: { name: string; business_name: string } | null;
+        }[] = data.appointments ?? [];
+
+        if (appts.length === 0) {
+          setLoading(false);
+          return;
+        }
+
+        const ids = appts.map((a) => a.id).join(",");
+        const reviewsRes = await fetch(
+          `/api/client/reviews?appointment_ids=${ids}`
+        );
+        const reviewsData = await reviewsRes.json();
+        const rawReviews: {
+          id: string;
+          rating: number;
+          comment?: string;
+          created_at: string;
+          appointment_id: string;
+        }[] = reviewsData.reviews ?? [];
+
+        const apptMap = new Map(appts.map((a) => [a.id, a]));
+        const enriched = rawReviews.map((r) => {
+          const appt = apptMap.get(r.appointment_id);
+          return {
+            ...r,
+            professional_name: appt?.professionals?.name,
+            business_name: appt?.professionals?.business_name,
+            service_name: appt?.services?.name,
+          };
+        });
+        enriched.sort(
+          (a, b) =>
+            new Date(b.created_at).getTime() - new Date(a.created_at).getTime()
+        );
+        setReviews(enriched);
+      })
+      .finally(() => setLoading(false));
+  }, []);
+
+  if (loading) {
+    return (
+      <div className="space-y-3">
+        {[1, 2, 3].map((i) => (
+          <div key={i} className="h-24 rounded-xl bg-gray-100 animate-pulse" />
+        ))}
+      </div>
+    );
+  }
+
+  if (reviews.length === 0) {
+    return (
+      <div className="rounded-xl border border-dashed border-gray-200 bg-gray-50 px-6 py-12 text-center">
+        <Star className="mx-auto mb-3 h-10 w-10 text-gray-300" />
+        <p className="font-medium text-gray-600">Nenhuma avaliação ainda</p>
+        <p className="mt-1 text-sm text-gray-400">
+          Suas avaliações aparecerão aqui após concluir um serviço.
+        </p>
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-3">
+      {reviews.map((review) => (
+        <div
+          key={review.id}
+          className="rounded-2xl border border-gray-100 bg-white p-4 shadow-sm space-y-2"
+        >
+          <div className="flex items-start justify-between gap-2">
+            <div>
+              <p className="font-semibold text-sm text-foreground">
+                {review.business_name ?? "Negócio"}
+              </p>
+              {review.service_name && (
+                <p className="text-xs text-gray-500">{review.service_name}</p>
+              )}
+            </div>
+            <span className="text-xs text-gray-400">
+              {new Intl.DateTimeFormat("pt-BR", {
+                day: "2-digit",
+                month: "short",
+                year: "numeric",
+              }).format(new Date(review.created_at))}
+            </span>
+          </div>
+          <div className="flex items-center gap-1">
+            {[1, 2, 3, 4, 5].map((s) => (
+              <Star
+                key={s}
+                size={14}
+                className={
+                  s <= review.rating
+                    ? "text-amber-400 fill-amber-400"
+                    : "text-gray-300"
+                }
+              />
+            ))}
+          </div>
+          {review.comment && (
+            <p className="text-sm text-gray-600">{review.comment}</p>
+          )}
+        </div>
+      ))}
+    </div>
+  );
+}
+
+// ─── Recent Stores Tab ────────────────────────────────────────────────────────
+
+function RecentStoresTab() {
+  const [professionals, setProfessionals] = useState<
+    {
+      id: string;
+      name: string;
+      business_name: string;
+      slug: string;
+      lastDate: string;
+    }[]
+  >([]);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    fetch("/api/client/appointments?status=completed&limit=20")
+      .then((r) => r.json())
+      .then((data) => {
+        const appts: {
+          date: string;
+          professionals: {
+            id: string;
+            name: string;
+            business_name: string;
+            slug: string;
+          } | null;
+        }[] = data.appointments ?? [];
+
+        const seen = new Map<
+          string,
+          { id: string; name: string; business_name: string; slug: string; lastDate: string }
+        >();
+        for (const appt of appts) {
+          const p = appt.professionals;
+          if (!p) continue;
+          if (!seen.has(p.id)) {
+            seen.set(p.id, { ...p, lastDate: appt.date });
+          }
+        }
+        setProfessionals(Array.from(seen.values()).slice(0, 5));
+      })
+      .finally(() => setLoading(false));
+  }, []);
+
+  if (loading) {
+    return (
+      <div className="space-y-3">
+        {[1, 2].map((i) => (
+          <div key={i} className="h-20 rounded-xl bg-gray-100 animate-pulse" />
+        ))}
+      </div>
+    );
+  }
+
+  if (professionals.length === 0) {
+    return (
+      <div className="rounded-xl border border-dashed border-gray-200 bg-gray-50 px-6 py-12 text-center">
+        <ChevronRight className="mx-auto mb-3 h-10 w-10 text-gray-300" />
+        <p className="font-medium text-gray-600">Nenhuma loja recente</p>
+        <p className="mt-1 text-sm text-gray-400">
+          As lojas onde você agendou aparecerão aqui.
+        </p>
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-3">
+      {professionals.map((prof) => (
+        <div
+          key={prof.id}
+          className="flex items-center justify-between gap-3 rounded-2xl border border-gray-100 bg-white p-4 shadow-sm"
+        >
+          <div className="min-w-0">
+            <p className="font-semibold text-sm text-foreground truncate">
+              {prof.business_name}
+            </p>
+            <p className="text-xs text-gray-500 truncate">{prof.name}</p>
+          </div>
+          <Link
+            href={`/${prof.slug}`}
+            className="shrink-0 inline-flex items-center gap-1.5 rounded-lg border border-secondary px-3 py-1.5 text-xs font-medium text-secondary hover:bg-secondary/5 transition-colors"
+          >
+            Agendar novamente
+          </Link>
+        </div>
+      ))}
+    </div>
+  );
+}
+
 // ─── Main Dashboard ────────────────────────────────────────────────────────────
 
 function ClientDashboardContent() {
@@ -1041,6 +1266,8 @@ function ClientDashboardContent() {
   const tabs: { id: DashboardTab; label: string; icon: React.ReactNode }[] = [
     { id: "upcoming", label: "Próximos", icon: <Calendar className="h-4 w-4" /> },
     { id: "history", label: "Histórico", icon: <History className="h-4 w-4" /> },
+    { id: "reviews", label: "Avaliações", icon: <Star className="h-4 w-4" /> },
+    { id: "recent", label: "Lojas Recentes", icon: <ChevronRight className="h-4 w-4" /> },
     { id: "profile", label: "Meus dados", icon: <User className="h-4 w-4" /> },
   ];
 
@@ -1120,6 +1347,24 @@ function ClientDashboardContent() {
                   router.replace("/client/dashboard");
                 }}
               />
+            </div>
+          )}
+
+          {activeTab === "reviews" && (
+            <div>
+              <h2 className="mb-4 font-heading text-lg font-semibold text-foreground">
+                Minhas Avaliações
+              </h2>
+              <ReviewsTab />
+            </div>
+          )}
+
+          {activeTab === "recent" && (
+            <div>
+              <h2 className="mb-4 font-heading text-lg font-semibold text-foreground">
+                Lojas Recentes
+              </h2>
+              <RecentStoresTab />
             </div>
           )}
 

@@ -5,6 +5,7 @@ import { toast } from "sonner";
 import { formatCurrency, formatPhone } from "@/lib/utils";
 import { APP_URL } from "@/lib/constants";
 import { generateAppointmentReminderLink } from "@/lib/whatsapp";
+import { NewAppointmentModal } from "@/components/appointments/NewAppointmentModal";
 import {
   MoreVertical,
   Eye,
@@ -14,6 +15,9 @@ import {
   XCircle,
   Ban,
   UserCheck,
+  Plus,
+  ChevronLeft,
+  ChevronRight,
 } from "lucide-react";
 
 // ── Types ─────────────────────────────────────────────────────────────────────
@@ -62,6 +66,7 @@ interface Stats {
 interface ServiceOption {
   id: string;
   name: string;
+  duration_minutes?: number;
 }
 
 // ── Status Badge ──────────────────────────────────────────────────────────────
@@ -1068,6 +1073,294 @@ function CancelDialog({
   );
 }
 
+// ── Day Timeline ──────────────────────────────────────────────────────────────
+
+const MONTHS_PT = [
+  "Janeiro", "Fevereiro", "Março", "Abril", "Maio", "Junho",
+  "Julho", "Agosto", "Setembro", "Outubro", "Novembro", "Dezembro",
+];
+const DAYS_FULL_PT = [
+  "Domingo", "Segunda", "Terça", "Quarta", "Quinta", "Sexta", "Sábado",
+];
+
+interface DayTimelineProps {
+  onConfirm: (appt: AppointmentItem) => void;
+  onCancel: (appt: AppointmentItem) => void;
+  onReschedule: (appt: AppointmentItem) => void;
+  onView: (appt: AppointmentItem) => void;
+}
+
+function DayTimeline({ onConfirm, onCancel, onReschedule, onView }: DayTimelineProps) {
+  const todayStr = new Date().toLocaleDateString("en-CA", {
+    timeZone: "America/Sao_Paulo",
+  });
+  const [selectedDate, setSelectedDate] = useState(todayStr);
+  const [calYear, setCalYear] = useState(() => parseInt(todayStr.slice(0, 4)));
+  const [calMonth, setCalMonth] = useState(() => parseInt(todayStr.slice(5, 7)) - 1);
+  const [appointments, setAppointments] = useState<AppointmentItem[]>([]);
+  const [loading, setLoading] = useState(false);
+  // Dates with appointments (for dot indicators)
+  const [datesWithAppts, setDatesWithAppts] = useState<Set<string>>(new Set());
+
+  // Fetch appointments for selected date
+  useEffect(() => {
+    let cancelled = false;
+    setLoading(true);
+    const params = new URLSearchParams({
+      status: "all",
+      date_from: selectedDate,
+      date_to: selectedDate,
+      limit: "100",
+    });
+    fetch(`/api/appointments?${params}`)
+      .then((r) => r.json())
+      .then((data) => {
+        if (!cancelled) setAppointments(data.appointments ?? []);
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+    return () => { cancelled = true; };
+  }, [selectedDate]);
+
+  // Fetch appointments for current calendar month for dot indicators
+  useEffect(() => {
+    const from = `${calYear}-${String(calMonth + 1).padStart(2, "0")}-01`;
+    const lastDay = new Date(calYear, calMonth + 1, 0).getDate();
+    const to = `${calYear}-${String(calMonth + 1).padStart(2, "0")}-${String(lastDay).padStart(2, "0")}`;
+    const params = new URLSearchParams({ status: "all", date_from: from, date_to: to, limit: "100" });
+    fetch(`/api/appointments?${params}`)
+      .then((r) => r.json())
+      .then((data) => {
+        const dates = new Set<string>(
+          (data.appointments ?? []).map((a: AppointmentItem) => a.date)
+        );
+        setDatesWithAppts(dates);
+      });
+  }, [calYear, calMonth]);
+
+  // Build calendar grid
+  const firstDayOfMonth = new Date(calYear, calMonth, 1).getDay(); // 0=Sun
+  // shift so week starts on Monday
+  const startOffset = (firstDayOfMonth + 6) % 7;
+  const daysInMonth = new Date(calYear, calMonth + 1, 0).getDate();
+  const cells: (number | null)[] = [
+    ...Array(startOffset).fill(null),
+    ...Array.from({ length: daysInMonth }, (_, i) => i + 1),
+  ];
+
+  // Build hourly timeline (07:00–22:00)
+  const hours = Array.from({ length: 16 }, (_, i) => i + 7);
+
+  function getApptsForHour(hour: number) {
+    return appointments.filter((a) => {
+      const h = parseInt(a.start_time.slice(0, 2));
+      return h === hour;
+    });
+  }
+
+  const [selDateY, selDateM, selDateD] = selectedDate.split("-").map(Number);
+  const selectedDayOfWeek = new Date(selDateY, selDateM - 1, selDateD).getDay();
+
+  return (
+    <div className="space-y-4">
+      {/* Mini Calendar */}
+      <div className="rounded-2xl border border-gray-100 bg-white p-4 shadow-sm">
+        {/* Month header */}
+        <div className="flex items-center justify-between mb-3">
+          <button
+            onClick={() => {
+              const d = new Date(calYear, calMonth - 1, 1);
+              setCalYear(d.getFullYear());
+              setCalMonth(d.getMonth());
+            }}
+            className="flex h-8 w-8 items-center justify-center rounded-lg hover:bg-gray-100 text-gray-600 transition-colors"
+          >
+            <ChevronLeft className="h-4 w-4" />
+          </button>
+          <span className="text-sm font-semibold text-foreground">
+            {MONTHS_PT[calMonth]} {calYear}
+          </span>
+          <button
+            onClick={() => {
+              const d = new Date(calYear, calMonth + 1, 1);
+              setCalYear(d.getFullYear());
+              setCalMonth(d.getMonth());
+            }}
+            className="flex h-8 w-8 items-center justify-center rounded-lg hover:bg-gray-100 text-gray-600 transition-colors"
+          >
+            <ChevronRight className="h-4 w-4" />
+          </button>
+        </div>
+
+        {/* Day headers (Mon–Sun) */}
+        <div className="grid grid-cols-7 gap-1 mb-1">
+          {["Seg", "Ter", "Qua", "Qui", "Sex", "Sáb", "Dom"].map((d) => (
+            <div key={d} className="text-center text-[10px] font-semibold text-gray-400 py-1">
+              {d}
+            </div>
+          ))}
+        </div>
+
+        {/* Day cells */}
+        <div className="grid grid-cols-7 gap-1">
+          {cells.map((day, idx) => {
+            if (day === null) return <div key={`empty-${idx}`} />;
+            const dateStr = `${calYear}-${String(calMonth + 1).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
+            const isSelected = dateStr === selectedDate;
+            const isToday = dateStr === todayStr;
+            const hasDot = datesWithAppts.has(dateStr);
+            return (
+              <button
+                key={dateStr}
+                onClick={() => setSelectedDate(dateStr)}
+                className={`relative flex flex-col items-center justify-center rounded-lg py-1.5 text-xs font-medium transition-colors ${
+                  isSelected
+                    ? "bg-secondary text-white"
+                    : isToday
+                    ? "bg-secondary/10 text-secondary font-semibold"
+                    : "text-gray-700 hover:bg-gray-100"
+                }`}
+              >
+                {day}
+                {hasDot && (
+                  <span
+                    className={`mt-0.5 h-1 w-1 rounded-full ${
+                      isSelected ? "bg-white" : "bg-secondary"
+                    }`}
+                  />
+                )}
+              </button>
+            );
+          })}
+        </div>
+
+        {/* Hoje button */}
+        <div className="mt-3 flex justify-center">
+          <button
+            onClick={() => {
+              const now = new Date();
+              setSelectedDate(todayStr);
+              setCalYear(now.getFullYear());
+              setCalMonth(now.getMonth());
+            }}
+            className="rounded-lg border border-gray-200 px-3 py-1 text-xs font-medium text-gray-600 hover:bg-gray-50 transition-colors"
+          >
+            Hoje
+          </button>
+        </div>
+      </div>
+
+      {/* Day title */}
+      <div>
+        <h3 className="font-heading text-base font-semibold text-foreground">
+          📅 {DAYS_FULL_PT[selectedDayOfWeek]},{" "}
+          {selDateD} de {MONTHS_PT[selDateM - 1]} de {selDateY}
+        </h3>
+        <p className="text-sm text-gray-500">
+          {appointments.length === 0 ? "Sem agendamentos" : `${appointments.length} agendamento${appointments.length !== 1 ? "s" : ""}`}
+        </p>
+      </div>
+
+      {/* Timeline */}
+      {loading ? (
+        <div className="rounded-2xl border border-gray-100 bg-white p-8 text-center text-gray-500 shadow-sm">
+          Carregando agenda…
+        </div>
+      ) : (
+        <div className="rounded-2xl border border-gray-100 bg-white shadow-sm overflow-hidden">
+          {hours.map((hour) => {
+            const hourAppts = getApptsForHour(hour);
+            const timeLabel = `${String(hour).padStart(2, "0")}:00`;
+            return (
+              <div key={hour} className="flex border-b border-gray-50 last:border-b-0 min-h-[52px]">
+                <div className="w-14 shrink-0 flex items-start justify-end pr-3 pt-3 text-xs text-gray-400 font-medium">
+                  {timeLabel}
+                </div>
+                <div className="flex-1 py-1.5 pr-3 space-y-1.5 border-l border-gray-100">
+                  {hourAppts.length === 0 ? (
+                    <div className="h-8 flex items-center">
+                      <span className="text-xs text-gray-300 italic pl-2">disponível</span>
+                    </div>
+                  ) : (
+                    hourAppts.map((appt) => {
+                      const service = Array.isArray(appt.services) ? appt.services[0] : appt.services;
+                      const client = Array.isArray(appt.clients) ? appt.clients[0] : appt.clients;
+                      const isFuture = appt.date >= todayStr;
+                      const canAct = appt.status === "confirmed";
+                      const isPending = appt.status === "pending";
+                      return (
+                        <div
+                          key={appt.id}
+                          className={`rounded-lg border px-3 py-2 text-sm ${
+                            appt.status === "cancelled"
+                              ? "border-gray-200 bg-gray-50"
+                              : "border-secondary/30 bg-secondary/10"
+                          }`}
+                        >
+                          <div className="flex items-start justify-between gap-2">
+                            <div className="min-w-0">
+                              <p className="font-medium text-foreground truncate">
+                                {appt.start_time.slice(0, 5)} — {client?.name ?? "—"}
+                              </p>
+                              <p className="text-xs text-gray-500 truncate">
+                                {service?.name ?? "—"}
+                              </p>
+                            </div>
+                            <StatusBadge status={appt.status} />
+                          </div>
+                          {appt.status !== "cancelled" && (
+                            <div className="mt-2 flex flex-wrap gap-1.5">
+                              <button
+                                onClick={() => onView(appt)}
+                                className="inline-flex items-center gap-1 rounded px-2 py-1 text-xs font-medium text-primary bg-blue-50 hover:bg-blue-100 transition-colors"
+                              >
+                                <Eye className="h-3 w-3" />
+                                Detalhes
+                              </button>
+                              {isPending && (
+                                <>
+                                  <button
+                                    onClick={() => onConfirm(appt)}
+                                    className="inline-flex items-center gap-1 rounded px-2 py-1 text-xs font-medium text-green-700 bg-green-50 hover:bg-green-100 transition-colors"
+                                  >
+                                    <CheckCircle2 className="h-3 w-3" />
+                                    Aprovar
+                                  </button>
+                                  <button
+                                    onClick={() => onReschedule(appt)}
+                                    className="inline-flex items-center gap-1 rounded px-2 py-1 text-xs font-medium text-amber-700 bg-amber-50 hover:bg-amber-100 transition-colors"
+                                  >
+                                    <CalendarClock className="h-3 w-3" />
+                                    Reagendar
+                                  </button>
+                                </>
+                              )}
+                              {canAct && isFuture && (
+                                <button
+                                  onClick={() => onCancel(appt)}
+                                  className="inline-flex items-center gap-1 rounded px-2 py-1 text-xs font-medium text-red-600 bg-red-50 hover:bg-red-100 transition-colors"
+                                >
+                                  <Ban className="h-3 w-3" />
+                                  Cancelar
+                                </button>
+                              )}
+                            </div>
+                          )}
+                        </div>
+                      );
+                    })
+                  )}
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      )}
+    </div>
+  );
+}
+
 // ── Main Page ─────────────────────────────────────────────────────────────────
 
 const DEFAULT_FILTERS: Filters = {
@@ -1087,6 +1380,7 @@ export default function AppointmentsPage() {
   const [services, setServices] = useState<ServiceOption[]>([]);
   const searchDebounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [slug, setSlug] = useState("");
+  const [professionalId, setProfessionalId] = useState("");
   const [businessName, setBusinessName] = useState("");
   const [filters, setFilters] = useState<Filters>(DEFAULT_FILTERS);
   const [viewingAppointment, setViewingAppointment] =
@@ -1096,6 +1390,8 @@ export default function AppointmentsPage() {
   const [reschedulingAppointment, setReschedulingAppointment] =
     useState<AppointmentItem | null>(null);
   const [actionLoading, setActionLoading] = useState(false);
+  const [showNewModal, setShowNewModal] = useState(false);
+  const [viewMode, setViewMode] = useState<"list" | "timeline">("list");
 
   // Fetch professional slug and services (once)
   useEffect(() => {
@@ -1112,6 +1408,7 @@ export default function AppointmentsPage() {
         const json = await profileRes.json();
         setSlug(json.professional?.slug ?? "");
         setBusinessName(json.professional?.business_name ?? "");
+        setProfessionalId(json.professional?.id ?? "");
       }
     }
     init();
@@ -1308,37 +1605,81 @@ export default function AppointmentsPage() {
 
   return (
     <div className="p-6 md:p-8">
-      <div className="mb-6">
-        <h1 className="font-heading text-2xl font-bold text-foreground">Agendamentos</h1>
-        <p className="mt-1 text-sm text-gray-500">
-          Gerencie todos os seus agendamentos.
-        </p>
+      <div className="mb-6 flex items-start justify-between gap-4">
+        <div>
+          <h1 className="font-heading text-2xl font-bold text-foreground">Agendamentos</h1>
+          <p className="mt-1 text-sm text-gray-500">
+            Gerencie todos os seus agendamentos.
+          </p>
+        </div>
+        <button
+          onClick={() => setShowNewModal(true)}
+          className="inline-flex items-center gap-2 rounded-lg bg-secondary px-4 py-2 text-sm font-medium text-white hover:bg-secondary/90 transition-colors"
+        >
+          <Plus className="h-4 w-4" />
+          Novo Encaixe
+        </button>
       </div>
 
       <div className="space-y-6">
         <StatsCards stats={stats} />
 
-        <AppointmentFilters
-          filters={filters}
-          services={services}
-          onChange={handleFilterChange}
-          onSearchChange={handleSearchChange}
-        />
+        {/* View mode toggle */}
+        <div className="flex gap-2">
+          <button
+            onClick={() => setViewMode("list")}
+            className={`inline-flex items-center gap-1.5 rounded-lg border px-4 py-2 text-sm font-medium transition-colors ${
+              viewMode === "list"
+                ? "border-primary bg-primary text-white"
+                : "border-gray-200 bg-white text-gray-600 hover:bg-gray-50"
+            }`}
+          >
+            📋 Lista
+          </button>
+          <button
+            onClick={() => setViewMode("timeline")}
+            className={`inline-flex items-center gap-1.5 rounded-lg border px-4 py-2 text-sm font-medium transition-colors ${
+              viewMode === "timeline"
+                ? "border-primary bg-primary text-white"
+                : "border-gray-200 bg-white text-gray-600 hover:bg-gray-50"
+            }`}
+          >
+            📅 Agenda
+          </button>
+        </div>
 
-        <AppointmentTable
-          appointments={appointments}
-          loading={loading}
-          onView={setViewingAppointment}
-          onComplete={handleComplete}
-          onCancel={setCancelingAppointment}
-          onConfirm={handleConfirm}
-          onReschedule={setReschedulingAppointment}
-          onUnavailable={handleUnavailable}
-          slug={slug}
-          businessName={businessName}
-        />
+        {viewMode === "list" ? (
+          <>
+            <AppointmentFilters
+              filters={filters}
+              services={services}
+              onChange={handleFilterChange}
+              onSearchChange={handleSearchChange}
+            />
 
-        <Pagination total={total} offset={offset} onPage={setOffset} />
+            <AppointmentTable
+              appointments={appointments}
+              loading={loading}
+              onView={setViewingAppointment}
+              onComplete={handleComplete}
+              onCancel={setCancelingAppointment}
+              onConfirm={handleConfirm}
+              onReschedule={setReschedulingAppointment}
+              onUnavailable={handleUnavailable}
+              slug={slug}
+              businessName={businessName}
+            />
+
+            <Pagination total={total} offset={offset} onPage={setOffset} />
+          </>
+        ) : (
+          <DayTimeline
+            onConfirm={handleConfirm}
+            onCancel={setCancelingAppointment}
+            onReschedule={setReschedulingAppointment}
+            onView={setViewingAppointment}
+          />
+        )}
       </div>
 
       {viewingAppointment && (
@@ -1364,6 +1705,25 @@ export default function AppointmentsPage() {
           onConfirm={handleReschedule}
           onClose={() => setReschedulingAppointment(null)}
           loading={actionLoading}
+        />
+      )}
+
+      {showNewModal && professionalId && (
+        <NewAppointmentModal
+          professionalId={professionalId}
+          services={services.map((s) => ({
+            id: s.id,
+            name: s.name,
+            duration_minutes: s.duration_minutes ?? 30,
+          }))}
+          onSuccess={async () => {
+            setShowNewModal(false);
+            await fetchAppointments(filters, offset);
+            fetch("/api/appointments/stats")
+              .then((r) => r.json())
+              .then((s) => { if (s.today != null) setStats(s); });
+          }}
+          onClose={() => setShowNewModal(false)}
         />
       )}
 
