@@ -14,6 +14,7 @@ export async function POST(request: NextRequest) {
 
     const {
       business_name,
+      business_type,
       slug,
       description,
       address,
@@ -59,7 +60,7 @@ export async function POST(request: NextRequest) {
       name: user.user_metadata?.name || "",
       business_name,
       slug,
-      business_type: user.user_metadata?.business_type || "other",
+      business_type: business_type || user.user_metadata?.business_type || "other",
       description: description || null,
       address: address || null,
       phone: phone || null,

@@ -1,4 +1,5 @@
 import { createClient } from "@/lib/supabase/server";
+import { createAdminClient } from "@/lib/supabase/admin";
 import { NextRequest, NextResponse } from "next/server";
 
 export async function GET(request: NextRequest) {
@@ -13,6 +14,26 @@ export async function GET(request: NextRequest) {
 
     if (!error && data.user) {
       const user = data.user;
+
+      // Google users already have a verified email — mark custom_email_verified
+      // so they are not redirected to the /verify page by middleware.
+      const isGoogleUser =
+        user.app_metadata?.provider === "google" ||
+        user.identities?.some((id) => id.provider === "google");
+
+      if (isGoogleUser && !user.app_metadata?.custom_email_verified) {
+        try {
+          const admin = createAdminClient();
+          await admin.auth.admin.updateUserById(user.id, {
+            app_metadata: {
+              ...user.app_metadata,
+              custom_email_verified: true,
+            },
+          });
+        } catch {
+          // Non-blocking — worst case the user will be redirected to /verify
+        }
+      }
 
       if (type === "client") {
         // Ensure a client record exists in the clients table

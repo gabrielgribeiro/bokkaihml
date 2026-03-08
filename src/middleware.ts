@@ -155,14 +155,22 @@ export async function middleware(request: NextRequest) {
     return NextResponse.redirect(dashboardUrl);
   }
 
+  // Google OAuth users have their email verified by Google — treat as verified
+  const isGoogleUser =
+    user?.app_metadata?.provider === "google" ||
+    user?.identities?.some((id: { provider: string }) => id.provider === "google");
+
+  const isEmailVerified =
+    user?.app_metadata?.custom_email_verified || isGoogleUser;
+
   // Redirect unverified users to /verify (except when already there or on auth routes)
-  if (isDashboardRoute && user && !user.app_metadata?.custom_email_verified && !isVerifyRoute) {
+  if (isDashboardRoute && user && !isEmailVerified && !isVerifyRoute) {
     const verifyUrl = new URL("/verify", request.url);
     return NextResponse.redirect(verifyUrl);
   }
 
   // Verified users on /verify page → redirect to dashboard
-  if (isVerifyRoute && user?.app_metadata?.custom_email_verified) {
+  if (isVerifyRoute && isEmailVerified) {
     const dashboardUrl = new URL("/dashboard", request.url);
     return NextResponse.redirect(dashboardUrl);
   }
