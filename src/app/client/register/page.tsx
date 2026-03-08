@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { User, Mail, Lock, Phone, AlertCircle, Calendar, Users } from "lucide-react";
+import { GoogleButton } from "@/components/ui/google-button";
 
 export default function ClientRegisterPage() {
   const router = useRouter();
@@ -93,6 +94,17 @@ export default function ClientRegisterPage() {
           {error}
         </div>
       )}
+
+      <GoogleButton mode="register" userType="client" />
+
+      <div className="relative">
+        <div className="absolute inset-0 flex items-center">
+          <div className="w-full border-t border-gray-200" />
+        </div>
+        <div className="relative flex justify-center text-xs text-gray-400">
+          <span className="bg-white px-2">ou</span>
+        </div>
+      </div>
 
       <form className="space-y-4" onSubmit={handleSubmit}>
         <div className="flex flex-col gap-1">
