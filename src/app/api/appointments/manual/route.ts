@@ -2,33 +2,7 @@ import { createClient } from "@/lib/supabase/server";
 import { NextRequest, NextResponse } from "next/server";
 import { sendAppointmentConfirmationToClient } from "@/lib/email";
 import { formatDate } from "@/lib/utils";
-
-function normalizePhone(phone: string): string {
-  return phone.replace(/\D/g, "");
-}
-
-function formatPhoneVariants(digits: string): string[] {
-  const variants = [digits];
-  if (digits.length === 11) {
-    variants.push(
-      `(${digits.slice(0, 2)}) ${digits.slice(2, 7)}-${digits.slice(7)}`
-    );
-    variants.push(
-      `(${digits.slice(0, 2)})${digits.slice(2, 7)}-${digits.slice(7)}`
-    );
-    variants.push(
-      `${digits.slice(0, 2)}${digits.slice(2, 7)}-${digits.slice(7)}`
-    );
-  } else if (digits.length === 10) {
-    variants.push(
-      `(${digits.slice(0, 2)}) ${digits.slice(2, 6)}-${digits.slice(6)}`
-    );
-    variants.push(
-      `(${digits.slice(0, 2)})${digits.slice(2, 6)}-${digits.slice(6)}`
-    );
-  }
-  return variants;
-}
+import { normalizePhone, formatPhoneVariants } from "@/lib/phone";
 
 export async function POST(request: NextRequest) {
   try {
@@ -59,21 +33,15 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    // Search for existing client by phone
+    // Search for existing client by phone using a single query
     const variants = formatPhoneVariants(digits);
-    let client = null;
-    for (const variant of variants) {
-      const { data } = await supabase
-        .from("clients")
-        .select("id, name, email, phone")
-        .eq("phone", variant)
-        .maybeSingle();
+    const { data: matchingClients } = await supabase
+      .from("clients")
+      .select("id, name, email, phone")
+      .in("phone", variants)
+      .limit(1);
 
-      if (data) {
-        client = data;
-        break;
-      }
-    }
+    let client = matchingClients?.[0] ?? null;
 
     // Create client if not found
     if (!client) {
@@ -160,11 +128,8 @@ export async function POST(request: NextRequest) {
       const [dateY, dateM, dateD] = date.split("-").map(Number);
       const [startH, startMi] = start_time.split(":").map(Number);
       const [endH, endMi] = end_time.split(":").map(Number);
-      // Build UTC dates from the São Paulo local time components
-      const spTzDate = new Date(`${date}T${start_time}:00`);
-      const spTzOffset = new Date(spTzDate.toLocaleString("en-US", { timeZone: "America/Sao_Paulo" })).getTime() - spTzDate.getTime();
-      const startDate = new Date(Date.UTC(dateY, dateM - 1, dateD, startH, startMi) - spTzOffset);
-      const endDate = new Date(Date.UTC(dateY, dateM - 1, dateD, endH, endMi) - spTzOffset);
+      const startDate = new Date(dateY, dateM - 1, dateD, startH, startMi);
+      const endDate = new Date(dateY, dateM - 1, dateD, endH, endMi);
 
       sendAppointmentConfirmationToClient({
         clientEmail: client.email,

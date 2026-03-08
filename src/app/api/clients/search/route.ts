@@ -1,32 +1,6 @@
 import { createClient } from "@/lib/supabase/server";
 import { NextRequest, NextResponse } from "next/server";
-
-function normalizePhone(phone: string): string {
-  return phone.replace(/\D/g, "");
-}
-
-function formatPhoneVariants(digits: string): string[] {
-  const variants = [digits];
-  if (digits.length === 11) {
-    variants.push(
-      `(${digits.slice(0, 2)}) ${digits.slice(2, 7)}-${digits.slice(7)}`
-    );
-    variants.push(
-      `(${digits.slice(0, 2)})${digits.slice(2, 7)}-${digits.slice(7)}`
-    );
-    variants.push(
-      `${digits.slice(0, 2)}${digits.slice(2, 7)}-${digits.slice(7)}`
-    );
-  } else if (digits.length === 10) {
-    variants.push(
-      `(${digits.slice(0, 2)}) ${digits.slice(2, 6)}-${digits.slice(6)}`
-    );
-    variants.push(
-      `(${digits.slice(0, 2)})${digits.slice(2, 6)}-${digits.slice(6)}`
-    );
-  }
-  return variants;
-}
+import { normalizePhone, formatPhoneVariants } from "@/lib/phone";
 
 export async function GET(request: NextRequest) {
   try {
@@ -60,19 +34,13 @@ export async function GET(request: NextRequest) {
 
     const variants = formatPhoneVariants(digits);
 
-    let client = null;
-    for (const variant of variants) {
-      const { data } = await supabase
-        .from("clients")
-        .select("id, name, email, phone")
-        .eq("phone", variant)
-        .maybeSingle();
+    const { data: clients } = await supabase
+      .from("clients")
+      .select("id, name, email, phone")
+      .in("phone", variants)
+      .limit(1);
 
-      if (data) {
-        client = data;
-        break;
-      }
-    }
+    const client = clients?.[0] ?? null;
 
     if (!client) {
       return NextResponse.json({ exists: false });
