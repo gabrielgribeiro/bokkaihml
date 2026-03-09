@@ -1,3 +1,4 @@
+import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 import { NextRequest, NextResponse } from "next/server";
 
@@ -50,8 +51,10 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    // Get or create client record
-    const { data: client, error: clientError } = await supabase
+    // Get or create client record — use admin client to avoid RLS recursion
+    // (clients SELECT policies reference appointments which reference clients)
+    const admin = createAdminClient();
+    const { data: client, error: clientError } = await admin
       .from("clients")
       .select("*")
       .eq("auth_id", data.user.id)
