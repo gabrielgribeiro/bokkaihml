@@ -13,6 +13,7 @@ export default function VerifyPage() {
   const [resending, setResending] = useState(false);
   const [resent, setResent] = useState(false);
   const [email, setEmail] = useState("");
+  const [userId, setUserId] = useState("");
   const inputsRef = useRef<(HTMLInputElement | null)[]>([]);
 
   useEffect(() => {
@@ -28,16 +29,19 @@ export default function VerifyPage() {
           return;
         }
         setEmail(user.email ?? "");
+        setUserId(user.id);
         return;
       }
 
-      // No session (e.g. signUp with email confirmation enabled) — use stored email
+      // No session (e.g. signUp with email confirmation enabled) — use stored data
       const storedEmail = sessionStorage.getItem("verify_email");
+      const storedUserId = sessionStorage.getItem("verify_user_id");
       if (storedEmail) {
         setEmail(storedEmail);
       } else {
         router.push("/register");
       }
+      if (storedUserId) setUserId(storedUserId);
     }
     checkSession();
   }, [router]);
@@ -90,7 +94,7 @@ export default function VerifyPage() {
       const res = await fetch("/api/auth/verify", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ code: fullCode, email }),
+        body: JSON.stringify({ code: fullCode, email, userId }),
       });
 
       const data = await res.json();
@@ -101,8 +105,10 @@ export default function VerifyPage() {
         return;
       }
 
-      router.push("/dashboard/onboarding");
-      router.refresh();
+      // Clear stored data and send to login with verified flag
+      sessionStorage.removeItem("verify_email");
+      sessionStorage.removeItem("verify_user_id");
+      router.push("/login?verified=true");
     } catch {
       setError("Erro ao verificar. Tente novamente.");
       setLoading(false);
@@ -118,7 +124,7 @@ export default function VerifyPage() {
       const res = await fetch("/api/auth/send-verification", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email }),
+        body: JSON.stringify({ email, userId }),
       });
       if (res.ok) {
         setResent(true);

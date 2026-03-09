@@ -16,18 +16,48 @@ export async function POST(request: NextRequest) {
     if (sessionUser) {
       user = sessionUser;
     } else {
-      // Fallback: accept email in body (for post-signUp when session isn't set yet)
+      // Fallback: for post-signUp when session isn't set yet.
+      // Accept userId (preferred, from signUp response) or email as fallback.
       const body = await request.json().catch(() => ({}));
-      if (!body.email) {
+      const admin = createAdminClient();
+
+      if (body.userId && typeof body.userId === "string") {
+        // Direct lookup by ID — safe, no enumeration risk
+        const { data: foundUser } = await admin.auth.admin.getUserById(body.userId);
+        if (!foundUser?.user) {
+          return NextResponse.json({ sent: true });
+        }
+        user = foundUser.user;
+      } else if (body.email) {
+        // Fallback: look up via professionals or clients table
+        const { data: prof } = await admin
+          .from("professionals")
+          .select("id")
+          .eq("email", body.email)
+          .maybeSingle();
+        if (prof) {
+          const { data: foundUser } = await admin.auth.admin.getUserById(prof.id);
+          if (foundUser?.user) user = foundUser.user;
+        }
+        if (!user) {
+          const { data: client } = await admin
+            .from("clients")
+            .select("auth_id")
+            .eq("email", body.email)
+            .not("auth_id", "is", null)
+            .maybeSingle();
+          if (client?.auth_id) {
+            const { data: foundUser } = await admin.auth.admin.getUserById(client.auth_id);
+            if (foundUser?.user) user = foundUser.user;
+          }
+        }
+        if (!user) {
+          // Avoid leaking whether account exists
+          return NextResponse.json({ sent: true });
+        }
+      } else {
         return NextResponse.json({ error: "Não autorizado." }, { status: 401 });
       }
-      const admin = createAdminClient();
-      const { data: { users } } = await admin.auth.admin.listUsers();
-      const found = users?.find((u) => u.email === body.email);
-      if (!found) {
-        return NextResponse.json({ error: "Usuário não encontrado." }, { status: 404 });
-      }
-      user = found;
     }
 
     if (user.app_metadata?.custom_email_verified) {
@@ -75,7 +105,7 @@ export async function POST(request: NextRequest) {
     await resend.emails.send({
       from: "Bokkai <noreply@bokkai.com.br>",
       to: user.email!,
-      subject: `Código de verificação — ${code}`,
+      subject: "Seu código de verificação — Bokkai",
       html,
     });
 

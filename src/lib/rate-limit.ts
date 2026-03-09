@@ -1,28 +1,5 @@
-// Simple in-memory rate limiter for API routes
-// ⚠️ WARNING: This rate limiter uses in-memory storage which does NOT persist
-// across serverless function invocations. In production on Vercel, each request
-// may hit a different instance, making this rate limiter less effective.
-// For production at scale, consider switching to @upstash/ratelimit with Redis.
-
-interface RateLimitEntry {
-  count: number;
-  resetAt: number;
-}
-
-const rateLimitMap = new Map<string, RateLimitEntry>();
-
-// Log warning once in development about serverless limitations
-let hasLoggedWarning = false;
-
-// Lazy cleanup: remove expired entries on each rateLimit() call to avoid
-// accumulating stale intervals across serverless cold starts.
-function cleanupExpired(now: number): void {
-  for (const [key, entry] of rateLimitMap) {
-    if (now >= entry.resetAt) {
-      rateLimitMap.delete(key);
-    }
-  }
-}
+import { Ratelimit } from "@upstash/ratelimit";
+import { Redis } from "@upstash/redis";
 
 export interface RateLimitOptions {
   /** Max number of requests allowed in the window */
@@ -38,60 +15,48 @@ interface RateLimitResult {
   resetAt: number;
 }
 
-export function rateLimit(
+// Cache limiters by window config to avoid recreating on every call
+const limiterCache = new Map<string, Ratelimit>();
+
+function getRedis(): Redis | null {
+  const url = process.env.UPSTASH_REDIS_REST_URL;
+  const token = process.env.UPSTASH_REDIS_REST_TOKEN;
+  if (!url || !token) return null;
+  return new Redis({ url, token });
+}
+
+function getLimiter(redis: Redis, limit: number, windowInSeconds: number): Ratelimit {
+  const cacheKey = `${limit}:${windowInSeconds}`;
+  if (!limiterCache.has(cacheKey)) {
+    limiterCache.set(
+      cacheKey,
+      new Ratelimit({
+        redis,
+        limiter: Ratelimit.slidingWindow(limit, `${windowInSeconds} s`),
+        analytics: false,
+      })
+    );
+  }
+  return limiterCache.get(cacheKey)!;
+}
+
+/** Allow all requests if Redis is not configured (e.g. local dev without Upstash). */
+export async function rateLimit(
   key: string,
   options: RateLimitOptions
-): RateLimitResult {
-  const now = Date.now();
-  const windowMs = options.windowInSeconds * 1000;
-
-  // Log warning about serverless limitations (once per cold start)
-  if (!hasLoggedWarning && process.env.NODE_ENV === "production") {
-    console.warn(
-      "[rate-limit] Using in-memory rate limiter. For better protection in serverless environments, consider using @upstash/ratelimit with Redis."
-    );
-    hasLoggedWarning = true;
+): Promise<RateLimitResult> {
+  const redis = getRedis();
+  if (!redis) {
+    return { success: true, limit: options.limit, remaining: options.limit, resetAt: 0 };
   }
-
-  // Lazily remove stale entries to prevent unbounded map growth
-  cleanupExpired(now);
-
-  const entry = rateLimitMap.get(key);
-
-  if (!entry || now >= entry.resetAt) {
-    // New window
-    const newEntry: RateLimitEntry = {
-      count: 1,
-      resetAt: now + windowMs,
-    };
-    rateLimitMap.set(key, newEntry);
-    return {
-      success: true,
-      limit: options.limit,
-      remaining: options.limit - 1,
-      resetAt: newEntry.resetAt,
-    };
+  try {
+    const limiter = getLimiter(redis, options.limit, options.windowInSeconds);
+    const { success, limit, remaining, reset } = await limiter.limit(key);
+    return { success, limit, remaining, resetAt: Number(reset) };
+  } catch {
+    // Fail open: don't block requests if Redis is unavailable
+    return { success: true, limit: options.limit, remaining: options.limit, resetAt: 0 };
   }
-
-  // Existing window
-  entry.count++;
-  const remaining = Math.max(0, options.limit - entry.count);
-
-  if (entry.count > options.limit) {
-    return {
-      success: false,
-      limit: options.limit,
-      remaining: 0,
-      resetAt: entry.resetAt,
-    };
-  }
-
-  return {
-    success: true,
-    limit: options.limit,
-    remaining,
-    resetAt: entry.resetAt,
-  };
 }
 
 /**

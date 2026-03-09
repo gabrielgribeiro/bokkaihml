@@ -552,7 +552,7 @@ export default function StorePage() {
             <p className="text-sm text-gray-500 mb-4">
               Como você realiza seus atendimentos?
             </p>
-            <div className="grid grid-cols-3 gap-3">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
               {(Object.entries(SERVICE_MODES) as [string, string][]).map(
                 ([value, label]) => (
                   <button
@@ -566,7 +566,7 @@ export default function StorePage() {
                     }`}
                   >
                     {(() => { const MI = SERVICE_MODE_ICONS[value]; return MI ? <MI className="h-6 w-6" /> : null; })()}
-                    <span className={`text-sm font-medium ${
+                    <span className={`text-center text-sm font-medium break-words ${
                       form.service_mode === value ? "text-secondary" : "text-gray-600"
                     }`}>
                       {label}

@@ -73,6 +73,10 @@ export interface Appointment {
   notes?: string;
   service_mode?: string;
   client_address?: string;
+  reminder_sent_at?: string;
+  price_cents?: number;
+  client_rating?: number;
+  store_id?: string;
   created_at: string;
 }
 
@@ -81,6 +85,8 @@ export interface BlockedDate {
   professional_id: string;
   date: string;
   reason?: string;
+  start_time?: string | null;
+  end_time?: string | null;
 }
 
 export interface Team {
@@ -94,8 +100,10 @@ export interface Team {
 export interface TeamMember {
   id: string;
   team_id: string;
-  professional_id: string;
+  professional_id: string | null;
   role: "owner" | "admin" | "member";
+  invite_token?: string | null;
+  invite_email?: string | null;
   invited_at: string;
   accepted_at?: string;
 }

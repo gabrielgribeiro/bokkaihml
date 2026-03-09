@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useCallback, useEffect } from "react";
+import { useState, useCallback, useEffect, useMemo } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { formatCurrency, formatPhone } from "@/lib/utils";
@@ -102,7 +102,7 @@ function formatDuration(minutes: number): string {
 
 // ─── Step Indicator ───────────────────────────────────────────────────────────
 
-const STEP_LABELS = ["Serviço", "Data", "Horário", "Confirmar"];
+const STEP_LABELS = ["Serviço", "Profissional", "Data", "Horário", "Confirmar"];
 
 function BookingStepper({ step }: { step: number }) {
   return (
@@ -485,6 +485,7 @@ function TimeSlotGrid({
 function BookingConfirmation({
   professional,
   service,
+  performerName,
   date,
   time,
   clientName,
@@ -493,6 +494,7 @@ function BookingConfirmation({
 }: {
   professional: ProfessionalPublic;
   service: ServicePublic;
+  performerName: string;
   date: string;
   time: string;
   clientName: string;
@@ -519,6 +521,10 @@ function BookingConfirmation({
           <div className="flex justify-between">
             <dt className="text-gray-500">Profissional</dt>
             <dd className="font-medium text-foreground">{professional.business_name}</dd>
+          </div>
+          <div className="flex justify-between">
+            <dt className="text-gray-500">Atendimento por</dt>
+            <dd className="font-medium text-foreground">{performerName}</dd>
           </div>
           <div className="flex justify-between">
             <dt className="text-gray-500">Serviço</dt>
@@ -789,9 +795,12 @@ export default function BookingWizard({
   blockedDates,
   teamMembers = [],
 }: BookingWizardProps) {
-  const [step, setStep] = useState(teamMembers.length > 0 ? 0 : 1);
+  const [step, setStep] = useState(1);
   const [selectedStaff, setSelectedStaff] = useState<StaffMember | null>(null);
-  const [staffLoading, setStaffLoading] = useState(false);
+  const [memberProfiles, setMemberProfiles] = useState<
+    Record<string, { serviceIds: string[]; activeDaysOfWeek: number[]; blockedDates: string[] }>
+  >({});
+  const [memberProfilesLoading, setMemberProfilesLoading] = useState(false);
   // Active availability — updated when a staff member is selected
   const [activeActiveDays, setActiveActiveDays] = useState<number[]>(activeDaysOfWeek);
   const [activeBDates, setActiveBDates] = useState<string[]>(blockedDates);
@@ -852,6 +861,62 @@ export default function BookingWizard({
     phone?: string;
   } | null>(null);
   const [clientSessionLoading, setClientSessionLoading] = useState(true);
+
+  useEffect(() => {
+    let cancelled = false;
+
+    async function fetchMemberProfiles() {
+      if (teamMembers.length === 0) {
+        setMemberProfiles({});
+        return;
+      }
+
+      setMemberProfilesLoading(true);
+      try {
+        const entries = await Promise.allSettled(
+          teamMembers.map(async (member) => {
+            const slug = member.professional?.slug;
+            if (!slug) return null;
+
+            const res = await fetch(`/api/professionals/${slug}`);
+            if (!res.ok) return null;
+
+            const data = await res.json();
+            return [
+              member.id,
+              {
+                serviceIds: (data.services ?? []).map((s: { id: string }) => s.id),
+                activeDaysOfWeek: data.activeDaysOfWeek ?? [],
+                blockedDates: data.blockedDates ?? [],
+              },
+            ] as const;
+          })
+        );
+
+        if (cancelled) return;
+
+        const nextProfiles: Record<
+          string,
+          { serviceIds: string[]; activeDaysOfWeek: number[]; blockedDates: string[] }
+        > = {};
+
+        for (const entry of entries) {
+          if (entry.status !== "fulfilled" || !entry.value) continue;
+          nextProfiles[entry.value[0]] = entry.value[1];
+        }
+
+        setMemberProfiles(nextProfiles);
+      } finally {
+        if (!cancelled) setMemberProfilesLoading(false);
+      }
+    }
+
+    fetchMemberProfiles();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [teamMembers]);
 
   // Fetch dynamic category labels + client session in parallel
   useEffect(() => {
@@ -928,8 +993,30 @@ export default function BookingWizard({
     [professional.id, selectedStaff]
   );
 
+  const selectableProfessionals = useMemo(() => {
+    if (!selectedService) return [] as Array<{ kind: "owner" | "member"; member?: StaffMember; enabled: boolean }>;
+
+    const options: Array<{ kind: "owner" | "member"; member?: StaffMember; enabled: boolean }> = [
+      { kind: "owner", enabled: true },
+    ];
+
+    for (const member of teamMembers) {
+      const profile = memberProfiles[member.id];
+      const enabled =
+        !!profile &&
+        profile.serviceIds.includes(selectedService.id);
+
+      options.push({ kind: "member", member, enabled });
+    }
+
+    return options;
+  }, [selectedService, teamMembers, memberProfiles]);
+
   function handleSelectService(service: ServicePublic) {
     setSelectedService(service);
+    setSelectedStaff(null);
+    setActiveActiveDays(activeDaysOfWeek);
+    setActiveBDates(blockedDates);
     setSelectedDate("");
     setSelectedTime("");
     setSlots([]);
@@ -945,18 +1032,37 @@ export default function BookingWizard({
     setStep(2);
   }
 
+  function handleSelectProfessional(member: StaffMember | null) {
+    if (member?.professional) {
+      const profile = memberProfiles[member.id];
+      setSelectedStaff(member);
+      setActiveActiveDays(profile?.activeDaysOfWeek ?? []);
+      setActiveBDates(profile?.blockedDates ?? []);
+    } else {
+      setSelectedStaff(null);
+      setActiveActiveDays(activeDaysOfWeek);
+      setActiveBDates(blockedDates);
+    }
+
+    setSelectedDate("");
+    setSelectedTime("");
+    setSlots([]);
+    setSlotsError("");
+    setStep(3);
+  }
+
   function handleSelectDate(date: string) {
     setSelectedDate(date);
     setSelectedTime("");
     if (selectedService) {
       fetchSlots(date, selectedService);
     }
-    setStep(3);
+    setStep(4);
   }
 
   function handleSelectTime(time: string) {
     setSelectedTime(time);
-    setStep(4);
+    setStep(5);
   }
 
   // ─── Phone formatting helper ───────────────────────────────────────────────
@@ -1190,13 +1296,13 @@ export default function BookingWizard({
       if (!res.ok) {
         setSubmitError(json.error || "Erro ao confirmar agendamento.");
         if (res.status === 409) {
-          // Slot was taken — go back to step 3
+          // Slot was taken — go back to step 4
           setSelectedTime("");
           await fetchSlots(selectedDate, selectedService);
-          setStep(3);
+          setStep(4);
         }
       } else {
-        setStep(5);
+        setStep(6);
       }
     } catch {
       setSubmitError("Erro ao confirmar agendamento. Tente novamente.");
@@ -1206,7 +1312,7 @@ export default function BookingWizard({
   }
 
   function handleReset() {
-    setStep(teamMembers.length > 0 ? 0 : 1);
+    setStep(1);
     setSelectedStaff(null);
     setSelectedService(null);
     setSelectedDate("");
@@ -1400,79 +1506,7 @@ export default function BookingWizard({
 
       {/* Wizard */}
       <main className="mx-auto max-w-2xl px-4 pb-16">
-        {step > 0 && step < 5 && <BookingStepper step={step} />}
-
-        {/* Step 0 — Choose Staff Member (only when the store has members) */}
-        {step === 0 && (
-          <section className="pt-4">
-            <h2 className="mb-6 text-center text-lg font-semibold text-foreground">
-              Quem vai te atender?
-            </h2>
-            {staffLoading && (
-              <p className="py-6 text-center text-sm text-gray-400">Carregando...</p>
-            )}
-            {!staffLoading && (
-            <div className="grid grid-cols-2 gap-3">
-              {/* Owner card */}
-              <button
-                onClick={() => {
-                  setSelectedStaff(null);
-                  setActiveActiveDays(activeDaysOfWeek);
-                  setActiveBDates(blockedDates);
-                  setStep(1);
-                }}
-                className="flex flex-col items-center gap-2 rounded-2xl border-2 border-transparent bg-white p-4 shadow-sm hover:border-primary transition-colors"
-              >
-                {professional.logo_url ? (
-                  <Image src={professional.logo_url} alt={professional.name} width={64} height={64} className="h-16 w-16 rounded-full object-cover" />
-                ) : (
-                  <div className="flex h-16 w-16 items-center justify-center rounded-full bg-primary/10 text-primary font-bold text-xl">
-                    {professional.name.charAt(0).toUpperCase()}
-                  </div>
-                )}
-                <span className="text-sm font-semibold text-foreground text-center">{professional.name}</span>
-                <span className="text-xs text-gray-400">Proprietário</span>
-              </button>
-              {/* Member cards */}
-              {teamMembers.map((member) => {
-                const prof = member.professional;
-                if (!prof) return null;
-                return (
-                  <button
-                    key={member.id}
-                    onClick={async () => {
-                      setSelectedStaff(member);
-                      setStaffLoading(true);
-                      try {
-                        const res = await fetch(`/api/professionals/${prof.slug}`);
-                        if (res.ok) {
-                          const data = await res.json();
-                          setActiveActiveDays(data.activeDaysOfWeek ?? activeDaysOfWeek);
-                          setActiveBDates(data.blockedDates ?? blockedDates);
-                        }
-                      } finally {
-                        setStaffLoading(false);
-                        setStep(1);
-                      }
-                    }}
-                    className="flex flex-col items-center gap-2 rounded-2xl border-2 border-transparent bg-white p-4 shadow-sm hover:border-primary transition-colors"
-                  >
-                    {prof.logo_url ? (
-                      <Image src={prof.logo_url} alt={prof.name} width={64} height={64} className="h-16 w-16 rounded-full object-cover" />
-                    ) : (
-                      <div className="flex h-16 w-16 items-center justify-center rounded-full bg-secondary/10 text-secondary font-bold text-xl">
-                        {prof.name.charAt(0).toUpperCase()}
-                      </div>
-                    )}
-                    <span className="text-sm font-semibold text-foreground text-center">{prof.name}</span>
-                    <span className="text-xs text-gray-400">Membro</span>
-                  </button>
-                );
-              })}
-            </div>
-            )}
-          </section>
-        )}
+        {step > 0 && step < 6 && <BookingStepper step={step} />}
 
         {/* Step 1 — Choose Service */}
         {step === 1 && (
@@ -1500,12 +1534,73 @@ export default function BookingWizard({
           </section>
         )}
 
-        {/* Step 2 — Choose Date (+ mode for hybrid) */}
+        {/* Step 2 — Choose Professional */}
         {step === 2 && selectedService && (
           <section>
             <div className="mb-4 flex items-center gap-3">
               <button
                 onClick={() => setStep(1)}
+                className="inline-flex items-center py-2 px-1 min-h-[44px] text-sm text-gray-400 hover:text-primary"
+              >
+                ← Voltar
+              </button>
+              <h2 className="text-lg font-semibold text-foreground">
+                Quem vai realizar o serviço?
+              </h2>
+            </div>
+
+            <div className="mb-4 rounded-lg bg-white p-3 text-sm shadow-sm">
+              <span className="text-gray-500">Serviço: </span>
+              <span className="font-medium text-foreground">{selectedService.name}</span>
+            </div>
+
+            {memberProfilesLoading && teamMembers.length > 0 ? (
+              <p className="py-8 text-center text-sm text-gray-400">Carregando profissionais...</p>
+            ) : (
+              <div className="grid grid-cols-2 gap-3">
+                {selectableProfessionals.map((option) => {
+                  const isOwner = option.kind === "owner";
+                  const prof = isOwner ? professional : option.member?.professional;
+                  if (!prof) return null;
+
+                  return (
+                    <button
+                      key={isOwner ? "owner" : option.member?.id}
+                      type="button"
+                      disabled={!option.enabled}
+                      onClick={() => handleSelectProfessional(isOwner ? null : option.member ?? null)}
+                      className={`flex flex-col items-center gap-2 rounded-2xl border-2 bg-white p-4 shadow-sm transition-colors ${
+                        option.enabled
+                          ? "border-transparent hover:border-primary"
+                          : "border-gray-100 opacity-50 cursor-not-allowed"
+                      }`}
+                    >
+                      {("logo_url" in prof && prof.logo_url) ? (
+                        <Image src={prof.logo_url} alt={prof.name} width={64} height={64} className="h-16 w-16 rounded-full object-cover" />
+                      ) : (
+                        <div className={`flex h-16 w-16 items-center justify-center rounded-full font-bold text-xl ${isOwner ? "bg-primary/10 text-primary" : "bg-secondary/10 text-secondary"}`}>
+                          {prof.name.charAt(0).toUpperCase()}
+                        </div>
+                      )}
+                      <span className="text-sm font-semibold text-foreground text-center">{prof.name}</span>
+                      <span className="text-xs text-gray-400">{isOwner ? "Proprietário" : "Membro"}</span>
+                      {!option.enabled && (
+                        <span className="text-[11px] text-red-500">Não habilitado para este serviço</span>
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+          </section>
+        )}
+
+        {/* Step 3 — Choose Date (+ mode for hybrid) */}
+        {step === 3 && selectedService && (
+          <section>
+            <div className="mb-4 flex items-center gap-3">
+              <button
+                onClick={() => setStep(2)}
                 className="inline-flex items-center py-2 px-1 min-h-[44px] text-sm text-gray-400 hover:text-primary"
               >
                 ← Voltar
@@ -1668,12 +1763,12 @@ export default function BookingWizard({
           </section>
         )}
 
-        {/* Step 3 — Choose Time */}
-        {step === 3 && selectedService && selectedDate && (
+        {/* Step 4 — Choose Time */}
+        {step === 4 && selectedService && selectedDate && (
           <section>
             <div className="mb-4 flex items-center gap-3">
               <button
-                onClick={() => setStep(2)}
+                onClick={() => setStep(3)}
                 className="inline-flex items-center py-2 px-1 min-h-[44px] text-sm text-gray-400 hover:text-primary"
               >
                 ← Voltar
@@ -1702,8 +1797,8 @@ export default function BookingWizard({
           </section>
         )}
 
-        {/* Step 4 — Auth + Confirm */}
-        {step === 4 && selectedService && selectedDate && selectedTime && (
+        {/* Step 5 — Auth + Confirm */}
+        {step === 5 && selectedService && selectedDate && selectedTime && (
           <section>
             <div className="mb-4 flex items-center gap-3">
               <button
@@ -1714,7 +1809,7 @@ export default function BookingWizard({
                     setAuthPassword("");
                     setForgotPasswordSent(false);
                   } else {
-                    setStep(3);
+                    setStep(4);
                   }
                 }}
                 className="inline-flex items-center py-2 px-1 min-h-[44px] text-sm text-gray-400 hover:text-primary"
@@ -1735,6 +1830,10 @@ export default function BookingWizard({
                 <div className="flex justify-between">
                   <dt className="text-gray-500">Serviço</dt>
                   <dd className="font-medium text-foreground">{selectedService.name}</dd>
+                </div>
+                <div className="flex justify-between">
+                  <dt className="text-gray-500">Atendimento por</dt>
+                  <dd className="font-medium text-foreground">{selectedStaff?.professional?.name ?? professional.name}</dd>
                 </div>
                 {chosenServiceMode && (
                   <div className="flex justify-between">
@@ -2116,12 +2215,13 @@ export default function BookingWizard({
           </section>
         )}
 
-        {/* Step 5 — Confirmation */}
-        {step === 5 && selectedService && selectedDate && selectedTime && (
+        {/* Step 6 — Confirmation */}
+        {step === 6 && selectedService && selectedDate && selectedTime && (
           <div className="pt-4">
             <BookingConfirmation
               professional={professional}
               service={selectedService}
+              performerName={selectedStaff?.professional?.name ?? professional.name}
               date={selectedDate}
               time={selectedTime}
               clientName={clientName}

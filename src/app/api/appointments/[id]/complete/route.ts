@@ -63,6 +63,7 @@ export async function PATCH(
       .from("appointments")
       .update(updateData)
       .eq("id", id)
+      .or(`professional_id.eq.${user.id},store_id.eq.${user.id}`)
       .select()
       .single();
 

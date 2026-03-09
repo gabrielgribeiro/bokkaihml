@@ -3,7 +3,6 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { createClient } from "@/lib/supabase/client";
 import { BUSINESS_TYPES, BUSINESS_TYPE_ICONS } from "@/lib/constants";
 import { User, Mail, Lock, AlertCircle, Building2, Eye, EyeOff, Check, X } from "lucide-react";
 import { GoogleButton } from "@/components/ui/google-button";
@@ -15,7 +14,7 @@ interface PasswordCheck {
 
 function getPasswordChecks(password: string): PasswordCheck[] {
   return [
-    { label: "Mínimo 6 caracteres", ok: password.length >= 6 },
+    { label: "Mínimo 8 caracteres", ok: password.length >= 8 },
     { label: "Letra maiúscula (A–Z)", ok: /[A-Z]/.test(password) },
     { label: "Letra minúscula (a–z)", ok: /[a-z]/.test(password) },
     { label: "Número (0–9)", ok: /[0-9]/.test(password) },
@@ -68,7 +67,7 @@ export default function RegisterPage() {
     }
     const allChecks = getPasswordChecks(form.password);
     if (!allChecks[0].ok) {
-      setError("A senha deve ter pelo menos 6 caracteres.");
+      setError("A senha deve ter pelo menos 8 caracteres.");
       return;
     }
     if (!allChecks.every((c) => c.ok)) {
@@ -85,41 +84,47 @@ export default function RegisterPage() {
     }
 
     setLoading(true);
-    const supabase = createClient();
-    const { error: authError } = await supabase.auth.signUp({
-      email: form.email,
-      password: form.password,
-      options: {
-        data: {
-          name: form.name,
-          business_type: form.businessType,
-        },
-      },
+
+    // Call server-side register route (handles signUp + signOut to avoid stale sessions)
+    const res = await fetch("/api/auth/register", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        email: form.email,
+        password: form.password,
+        name: form.name,
+        business_type: form.businessType,
+      }),
     });
 
-    if (authError) {
+    const data = await res.json();
+
+    if (!res.ok) {
       setLoading(false);
-      if (authError.message.includes("already registered") || authError.message.includes("User already registered")) {
+      if (data.error?.includes("already registered") || data.error?.includes("User already registered")) {
         setError("Este e-mail já está cadastrado. Faça login.");
-      } else if (authError.message.includes("Password should be")) {
-        setError("A senha não atende os requisitos mínimos de segurança.");
+      } else if (data.error?.includes("senha") || data.error?.includes("Password")) {
+        setError(data.error);
       } else {
-        setError("Ocorreu um erro ao criar sua conta. Tente novamente.");
+        setError(data.error || "Ocorreu um erro ao criar sua conta. Tente novamente.");
       }
       return;
     }
+
+    const userId: string | undefined = data.user?.id;
 
     try {
       await fetch("/api/auth/send-verification", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email: form.email }),
+        body: JSON.stringify({ email: form.email, userId }),
       });
     } catch {
       // proceed even if verification email fails
     }
 
     sessionStorage.setItem("verify_email", form.email);
+    if (userId) sessionStorage.setItem("verify_user_id", userId);
     router.push("/verify");
     router.refresh();
   }
@@ -307,7 +312,7 @@ export default function RegisterPage() {
           <label className="text-sm font-medium text-foreground">
             Tipo de negócio
           </label>
-          <div className="grid grid-cols-3 gap-2 mt-1">
+          <div className="mt-1 grid grid-cols-2 gap-2 sm:grid-cols-3">
             {(Object.entries(BUSINESS_TYPES) as [keyof typeof BUSINESS_TYPES, string][]).map(
               ([value, label]) => (
                 <button
@@ -321,7 +326,7 @@ export default function RegisterPage() {
                   }`}
                 >
                   {(() => { const Icon = BUSINESS_TYPE_ICONS[value] ?? Building2; return <Icon className="h-5 w-5" />; })()}
-                  <span className={`text-xs font-medium leading-tight ${
+                  <span className={`text-center text-xs font-medium leading-tight break-words ${
                     form.businessType === value ? "text-primary" : "text-gray-600"
                   }`}>
                     {label}

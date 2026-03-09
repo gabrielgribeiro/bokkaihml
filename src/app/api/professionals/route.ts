@@ -32,9 +32,9 @@ export async function POST(request: NextRequest) {
     }
 
     const slugPattern = /^[a-z0-9-]+$/;
-    if (!slugPattern.test(slug)) {
+    if (!slugPattern.test(slug) || slug.length > 50) {
       return NextResponse.json(
-        { error: "Slug inválido. Use apenas letras minúsculas, números e hífens." },
+        { error: "Slug inválido. Use apenas letras minúsculas, números e hífens (máx. 50 caracteres)." },
         { status: 400 }
       );
     }

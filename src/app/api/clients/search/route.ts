@@ -1,4 +1,5 @@
 import { createClient } from "@/lib/supabase/server";
+import { createAdminClient } from "@/lib/supabase/admin";
 import { NextRequest, NextResponse } from "next/server";
 import { normalizePhone, formatPhoneVariants } from "@/lib/phone";
 
@@ -34,7 +35,10 @@ export async function GET(request: NextRequest) {
 
     const variants = formatPhoneVariants(digits);
 
-    const { data: clients } = await supabase
+    // Use adminClient to bypass RLS on clients table — the professional's
+    // session has no SELECT policy there (clients can only see their own row).
+    const adminClient = createAdminClient();
+    const { data: clients } = await adminClient
       .from("clients")
       .select("id, name, email, phone")
       .in("phone", variants)

@@ -64,14 +64,6 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    // If client exists but has no auth_id, link it
-    if (client && !client.auth_id) {
-      await supabase
-        .from("clients")
-        .update({ auth_id: data.user.id })
-        .eq("id", client.id);
-    }
-
     return NextResponse.json({ user: data.user, client });
   } catch {
     return NextResponse.json(

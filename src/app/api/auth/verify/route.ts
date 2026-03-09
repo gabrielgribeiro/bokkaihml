@@ -4,7 +4,7 @@ import { NextRequest, NextResponse } from "next/server";
 
 export async function POST(request: NextRequest) {
   try {
-    const { code, email: bodyEmail } = await request.json();
+    const { code, email: bodyEmail, userId: bodyUserId } = await request.json();
 
     if (!code || typeof code !== "string" || code.length !== 6) {
       return NextResponse.json(
@@ -25,19 +25,50 @@ export async function POST(request: NextRequest) {
         return NextResponse.json({ verified: true });
       }
       userId = sessionUser.id;
-    } else if (bodyEmail) {
-      // Fallback: look up user by email (for post-signUp when session isn't set)
-      const { data: { users } } = await admin.auth.admin.listUsers();
-      const found = users?.find((u) => u.email === bodyEmail);
-      if (!found) {
-        return NextResponse.json({ error: "Usuário não encontrado." }, { status: 404 });
-      }
-      if (found.app_metadata?.custom_email_verified) {
-        return NextResponse.json({ verified: true });
-      }
-      userId = found.id;
     } else {
-      return NextResponse.json({ error: "Não autorizado." }, { status: 401 });
+      // Fallback for post-signUp (no session yet).
+      // Prefer userId (from signUp response) over email for direct lookup.
+      if (bodyUserId && typeof bodyUserId === "string") {
+        const { data: foundUser } = await admin.auth.admin.getUserById(bodyUserId);
+        if (!foundUser?.user) {
+          return NextResponse.json({ error: "Não autorizado." }, { status: 401 });
+        }
+        if (foundUser.user.app_metadata?.custom_email_verified) {
+          return NextResponse.json({ verified: true });
+        }
+        userId = foundUser.user.id;
+      } else if (bodyEmail) {
+        // Secondary fallback: look up via professionals or clients table
+        let foundId: string | null = null;
+        const { data: prof } = await admin
+          .from("professionals")
+          .select("id")
+          .eq("email", bodyEmail)
+          .maybeSingle();
+        if (prof) foundId = prof.id;
+        if (!foundId) {
+          const { data: client } = await admin
+            .from("clients")
+            .select("auth_id")
+            .eq("email", bodyEmail)
+            .not("auth_id", "is", null)
+            .maybeSingle();
+          if (client?.auth_id) foundId = client.auth_id;
+        }
+        if (!foundId) {
+          return NextResponse.json({ error: "Não autorizado." }, { status: 401 });
+        }
+        const { data: foundUser } = await admin.auth.admin.getUserById(foundId);
+        if (!foundUser?.user) {
+          return NextResponse.json({ error: "Não autorizado." }, { status: 401 });
+        }
+        if (foundUser.user.app_metadata?.custom_email_verified) {
+          return NextResponse.json({ verified: true });
+        }
+        userId = foundUser.user.id;
+      } else {
+        return NextResponse.json({ error: "Não autorizado." }, { status: 401 });
+      }
     }
 
     // Fetch fresh user data with app_metadata

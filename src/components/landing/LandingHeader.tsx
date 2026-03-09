@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { Zap, Menu, X } from "lucide-react";
 import { useState, useEffect } from "react";
+import { ProfessionalCtaLink } from "@/components/landing/ProfessionalCtaLink";
 
 export function LandingHeader() {
   const [menuOpen, setMenuOpen] = useState(false);
@@ -81,7 +82,7 @@ export function LandingHeader() {
           >
             Meus agendamentos
           </Link>
-          <Link
+          <ProfessionalCtaLink
             href="/login"
             className={`rounded-xl border px-4 py-2 text-sm font-semibold transition-colors ${
               scrolled
@@ -90,13 +91,13 @@ export function LandingHeader() {
             }`}
           >
             Área profissional
-          </Link>
-          <Link
+          </ProfessionalCtaLink>
+          <ProfessionalCtaLink
             href="/register"
             className="rounded-xl bg-secondary px-4 py-2 text-sm font-semibold text-white hover:bg-secondary/90 transition-colors shadow-sm"
           >
             Começar grátis
-          </Link>
+          </ProfessionalCtaLink>
         </div>
 
         {/* Mobile hamburger */}
@@ -134,20 +135,20 @@ export function LandingHeader() {
             >
               Meus agendamentos
             </Link>
-            <Link
+            <ProfessionalCtaLink
               href="/login"
               className="text-center rounded-xl border border-white/20 bg-white/10 px-4 py-2.5 text-sm font-semibold text-white hover:bg-white/20 transition-colors"
               onClick={() => setMenuOpen(false)}
             >
               Área profissional
-            </Link>
-            <Link
+            </ProfessionalCtaLink>
+            <ProfessionalCtaLink
               href="/register"
               className="text-center rounded-xl bg-secondary px-4 py-2.5 text-sm font-semibold text-white hover:bg-secondary/90 transition-colors"
               onClick={() => setMenuOpen(false)}
             >
               Começar grátis
-            </Link>
+            </ProfessionalCtaLink>
           </div>
         </div>
       )}

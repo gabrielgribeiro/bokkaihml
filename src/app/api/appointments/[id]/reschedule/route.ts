@@ -119,14 +119,18 @@ export async function PATCH(
         .neq("id", id), // exclude current appointment
       supabase
         .from("blocked_dates")
-        .select("date")
+        .select("date, start_time, end_time")
         .eq("professional_id", appointment.professional_id),
     ]);
 
     const slots = calculateSlots({
       availability,
       existingAppointments: existingAppts ?? [],
-      blockedDates: (blockedDates ?? []).map((b: { date: string }) => b.date),
+      blockedDates: (blockedDates ?? []).map((b: { date: string; start_time: string | null; end_time: string | null }) => ({
+        date: b.date,
+        start_time: b.start_time,
+        end_time: b.end_time,
+      })),
       date: newDate,
       serviceDurationMinutes: service.duration_minutes,
       slotIntervalMinutes: professional.slot_interval_minutes ?? 30,
@@ -157,6 +161,7 @@ export async function PATCH(
         status: "confirmed",
       })
       .eq("id", id)
+      .or(`professional_id.eq.${user.id},store_id.eq.${user.id}`)
       .select()
       .single();
 

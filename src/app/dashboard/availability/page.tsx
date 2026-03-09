@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
 import AdminGuard from "@/components/ui/admin-guard";
-import { Plus, Trash2, CalendarOff } from "lucide-react";
+import { Plus, Trash2, CalendarOff, Clock, X } from "lucide-react";
 import { Availability, BlockedDate } from "@/types";
 import { formatDate } from "@/lib/utils";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
@@ -171,28 +171,52 @@ function defaultDays(): DayAvailability[] {
 
 // ── Block Date Modal ──────────────────────────────────────────────────────────
 
+interface BlockEntry {
+  date: string;
+  reason: string;
+  useTime: boolean;
+  start_time: string;
+  end_time: string;
+}
+
+function emptyEntry(): BlockEntry {
+  return { date: "", reason: "", useTime: false, start_time: "08:00", end_time: "12:00" };
+}
+
 function BlockDateModal({
   onClose,
   onSave,
 }: {
   onClose: () => void;
-  onSave: (date: string, reason: string) => Promise<void>;
+  onSave: (entries: BlockEntry[]) => Promise<void>;
 }) {
-  const [date, setDate] = useState("");
-  const [reason, setReason] = useState("");
+  const [entries, setEntries] = useState<BlockEntry[]>([emptyEntry()]);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
 
+  function updateEntry(index: number, patch: Partial<BlockEntry>) {
+    setEntries((prev) => prev.map((e, i) => (i === index ? { ...e, ...patch } : e)));
+  }
+
+  function addEntry() {
+    setEntries((prev) => [...prev, emptyEntry()]);
+  }
+
+  function removeEntry(index: number) {
+    setEntries((prev) => prev.filter((_, i) => i !== index));
+  }
+
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
-    if (!date) {
-      setError("A data é obrigatória.");
+    const missing = entries.find((en) => !en.date);
+    if (missing) {
+      setError("Preencha a data em todas as entradas.");
       return;
     }
     setSaving(true);
     setError("");
     try {
-      await onSave(date, reason);
+      await onSave(entries);
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : "Erro ao bloquear data.");
     } finally {
@@ -203,39 +227,102 @@ function BlockDateModal({
   return (
     <div className="fixed inset-0 z-40 flex items-center justify-center p-4">
       <div className="absolute inset-0 bg-black/40 backdrop-blur-sm" onClick={onClose} />
-      <div className="relative z-10 w-full max-w-md rounded-2xl bg-white shadow-2xl animate-in zoom-in-95 fade-in duration-200">
-        <div className="border-b border-gray-100 px-6 py-4">
-          <h2 className="font-heading text-lg font-semibold text-foreground">Bloquear Data</h2>
+      <div className="relative z-10 w-full max-w-lg rounded-2xl bg-white shadow-2xl animate-in zoom-in-95 fade-in duration-200 max-h-[90vh] flex flex-col">
+        <div className="border-b border-gray-100 px-6 py-4 flex items-center justify-between shrink-0">
+          <h2 className="font-heading text-lg font-semibold text-foreground">Bloquear Data(s)</h2>
+          <button onClick={onClose} className="text-gray-400 hover:text-gray-600 transition-colors">
+            <X className="h-5 w-5" />
+          </button>
         </div>
-        <form onSubmit={handleSubmit} className="px-6 py-5 space-y-4">
-          {error && (
-            <p className="rounded-xl bg-red-50 px-3 py-2 text-sm text-red-600">
-              {error}
-            </p>
-          )}
-          <div className="flex flex-col gap-1">
-            <label className="text-sm font-medium text-foreground">
-              Data <span className="text-red-500">*</span>
-            </label>
-            <DateInputBR
-              value={date}
-              onChange={(iso) => setDate(iso)}
-              className="h-10 w-full rounded-xl border border-gray-300 px-3 text-sm focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/30"
-            />
+
+        <form onSubmit={handleSubmit} className="flex flex-col flex-1 min-h-0">
+          <div className="overflow-y-auto px-6 py-5 space-y-4 flex-1">
+            {error && (
+              <p className="rounded-xl bg-red-50 px-3 py-2 text-sm text-red-600">{error}</p>
+            )}
+
+            {entries.map((entry, idx) => (
+              <div key={idx} className="rounded-xl border border-gray-200 p-4 space-y-3 relative">
+                {entries.length > 1 && (
+                  <button
+                    type="button"
+                    onClick={() => removeEntry(idx)}
+                    className="absolute right-3 top-3 text-gray-300 hover:text-red-500 transition-colors"
+                  >
+                    <X className="h-4 w-4" />
+                  </button>
+                )}
+
+                <div className="flex flex-col gap-1">
+                  <label className="text-sm font-medium text-foreground">
+                    Data <span className="text-red-500">*</span>
+                  </label>
+                  <DateInputBR
+                    value={entry.date}
+                    onChange={(iso) => updateEntry(idx, { date: iso })}
+                    className="h-10 w-full rounded-xl border border-gray-300 px-3 text-sm focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/30"
+                  />
+                </div>
+
+                <div className="flex flex-col gap-1">
+                  <label className="text-sm font-medium text-foreground">Motivo (opcional)</label>
+                  <input
+                    type="text"
+                    value={entry.reason}
+                    onChange={(e) => updateEntry(idx, { reason: e.target.value })}
+                    placeholder="Ex: Feriado, Folga, Férias"
+                    className="h-10 w-full rounded-xl border border-gray-300 px-3 text-sm focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/30"
+                  />
+                </div>
+
+                {/* Partial-day toggle */}
+                <label className="flex items-center gap-2 cursor-pointer select-none">
+                  <div
+                    role="checkbox"
+                    aria-checked={entry.useTime}
+                    onClick={() => updateEntry(idx, { useTime: !entry.useTime })}
+                    className={`relative inline-flex h-5 w-9 items-center rounded-full transition-colors ${entry.useTime ? "bg-secondary" : "bg-gray-300"}`}
+                  >
+                    <span className={`inline-block h-3.5 w-3.5 transform rounded-full bg-white shadow transition-transform ${entry.useTime ? "translate-x-5" : "translate-x-0.5"}`} />
+                  </div>
+                  <span className="text-sm text-gray-600 flex items-center gap-1">
+                    <Clock className="h-3.5 w-3.5" />
+                    Bloquear horário específico
+                  </span>
+                </label>
+
+                {entry.useTime && (
+                  <div className="grid grid-cols-2 gap-3">
+                    <div className="flex flex-col gap-1">
+                      <span className="text-xs font-medium text-gray-400">Das</span>
+                      <TimeSelect
+                        value={entry.start_time}
+                        onChange={(v) => updateEntry(idx, { start_time: v })}
+                      />
+                    </div>
+                    <div className="flex flex-col gap-1">
+                      <span className="text-xs font-medium text-gray-400">Até</span>
+                      <TimeSelect
+                        value={entry.end_time}
+                        onChange={(v) => updateEntry(idx, { end_time: v })}
+                      />
+                    </div>
+                  </div>
+                )}
+              </div>
+            ))}
+
+            <button
+              type="button"
+              onClick={addEntry}
+              className="flex items-center gap-1.5 text-sm font-medium text-secondary hover:text-secondary/80 transition-colors"
+            >
+              <Plus className="h-4 w-4" />
+              Adicionar outra data
+            </button>
           </div>
-          <div className="flex flex-col gap-1">
-            <label className="text-sm font-medium text-foreground">
-              Motivo (opcional)
-            </label>
-            <input
-              type="text"
-              value={reason}
-              onChange={(e) => setReason(e.target.value)}
-              placeholder="Ex: Feriado, Folga, Férias"
-              className="h-10 w-full rounded-xl border border-gray-300 px-3 text-sm focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/30"
-            />
-          </div>
-          <div className="flex justify-end gap-3 border-t border-gray-100 pt-4">
+
+          <div className="flex justify-end gap-3 border-t border-gray-100 px-6 py-4 shrink-0">
             <button
               type="button"
               onClick={onClose}
@@ -258,7 +345,7 @@ function BlockDateModal({
                   Salvando…
                 </>
               ) : (
-                "Bloquear"
+                `Bloquear (${entries.length})`
               )}
             </button>
           </div>
@@ -343,17 +430,23 @@ export default function AvailabilityPage() {
     }
   }
 
-  async function handleBlockDate(date: string, reason: string) {
+  async function handleBlockDate(entries: BlockEntry[]) {
+    const payload = entries.map((e) => ({
+      date: e.date,
+      reason: e.reason || undefined,
+      ...(e.useTime ? { start_time: e.start_time, end_time: e.end_time } : {}),
+    }));
     const res = await fetch("/api/blocked-dates", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ date, reason }),
+      body: JSON.stringify(payload),
     });
     const json = await res.json();
     if (!res.ok) throw new Error(json.error ?? "Erro ao bloquear data.");
     setBlockModalOpen(false);
     await fetchBlockedDates();
-    toast.success("Data bloqueada com sucesso!");
+    const count = entries.length;
+    toast.success(count === 1 ? "Data bloqueada com sucesso!" : `${count} datas bloqueadas com sucesso!`);
   }
 
   async function handleRemoveBlock() {
@@ -479,6 +572,14 @@ export default function AvailabilityPage() {
                   <tr key={bd.id} className="hover:bg-gray-50/50 transition-colors">
                     <td className="px-6 py-4 font-medium text-foreground">
                       {formatDate(bd.date)}
+                      {bd.start_time && bd.end_time ? (
+                        <span className="ml-2 inline-flex items-center gap-1 rounded-full bg-amber-50 px-2 py-0.5 text-xs font-medium text-amber-700">
+                          <Clock className="h-3 w-3" />
+                          {bd.start_time.slice(0, 5)}–{bd.end_time.slice(0, 5)}
+                        </span>
+                      ) : (
+                        <span className="ml-2 text-xs text-gray-400">Dia inteiro</span>
+                      )}
                     </td>
                     <td className="px-6 py-4 text-gray-500">
                       {bd.reason ?? "—"}
@@ -502,7 +603,11 @@ export default function AvailabilityPage() {
                 <div key={bd.id} className="flex items-center justify-between px-4 py-3">
                   <div className="min-w-0">
                     <p className="text-sm font-medium text-foreground">{formatDate(bd.date)}</p>
-                    <p className="text-xs text-gray-500 truncate">{bd.reason ?? "Sem motivo"}</p>
+                    <p className="text-xs text-gray-500 truncate">
+                      {bd.start_time && bd.end_time
+                        ? `${bd.start_time.slice(0, 5)}–${bd.end_time.slice(0, 5)} · ${bd.reason ?? "Sem motivo"}`
+                        : `Dia inteiro · ${bd.reason ?? "Sem motivo"}`}
+                    </p>
                   </div>
                   <button
                     onClick={() => setRemovingBlock(bd)}

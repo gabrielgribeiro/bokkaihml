@@ -149,7 +149,6 @@ export default function OnboardingPage() {
   const [businessType, setBusinessType] = useState<keyof typeof BUSINESS_TYPES | "">("");
   const [businessName, setBusinessName] = useState("");
   const [slug, setSlug] = useState("");
-  const [slugManuallyEdited, setSlugManuallyEdited] = useState(false);
   const [slugAvailable, setSlugAvailable] = useState<boolean | null>(null);
   const [slugChecking, setSlugChecking] = useState(false);
   const [description, setDescription] = useState("");
@@ -174,17 +173,12 @@ export default function OnboardingPage() {
 
   const [teamOption, setTeamOption] = useState<TeamOption | null>(null);
   const [teamName, setTeamName] = useState("");
-  const [teamSlug, setTeamSlug] = useState("");
-  const [teamSlugManuallyEdited, setTeamSlugManuallyEdited] = useState(false);
-  const [teamSlugAvailable, setTeamSlugAvailable] = useState<boolean | null>(null);
-  const [teamSlugChecking, setTeamSlugChecking] = useState(false);
   const [memberEmails, setMemberEmails] = useState<string[]>([]);
   const [memberEmailInput, setMemberEmailInput] = useState("");
 
   const [services, setServices] = useState<ServiceDraft[]>([{ ...INITIAL_SERVICE }]);
 
   const slugDebounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const teamSlugDebounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   // Pre-fill business_type from user metadata (set during email registration)
   useEffect(() => {
@@ -212,24 +206,13 @@ export default function OnboardingPage() {
 
   function handleBusinessNameChange(value: string) {
     setBusinessName(value);
-    if (!slugManuallyEdited) {
-      const newSlug = slugify(value);
-      setSlug(newSlug);
-      setSlugAvailable(null);
-    }
   }
 
   function handleSlugChange(value: string) {
     const cleaned = slugify(value);
     setSlug(cleaned);
-    setSlugManuallyEdited(true);
     setSlugAvailable(null);
     if (slugDebounceRef.current) clearTimeout(slugDebounceRef.current);
-    slugDebounceRef.current = setTimeout(() => checkSlug(cleaned), 600);
-  }
-
-  function handleSlugBlur() {
-    if (slug) checkSlug(slug);
   }
 
   async function handleCepChange(value: string) {
@@ -252,41 +235,7 @@ export default function OnboardingPage() {
     }
   }
 
-  const checkTeamSlug = useCallback(async (value: string) => {
-    if (!value) { setTeamSlugAvailable(null); return; }
-    setTeamSlugChecking(true);
-    try {
-      const res = await fetch(`/api/teams/check-slug?slug=${encodeURIComponent(value)}`);
-      const data = await res.json();
-      setTeamSlugAvailable(data.available);
-    } catch {
-      setTeamSlugAvailable(null);
-    } finally {
-      setTeamSlugChecking(false);
-    }
-  }, []);
 
-  function handleTeamNameChange(value: string) {
-    setTeamName(value);
-    if (!teamSlugManuallyEdited) {
-      const newSlug = slugify(value);
-      setTeamSlug(newSlug);
-      setTeamSlugAvailable(null);
-    }
-  }
-
-  function handleTeamSlugChange(value: string) {
-    const cleaned = slugify(value);
-    setTeamSlug(cleaned);
-    setTeamSlugManuallyEdited(true);
-    setTeamSlugAvailable(null);
-    if (teamSlugDebounceRef.current) clearTimeout(teamSlugDebounceRef.current);
-    teamSlugDebounceRef.current = setTimeout(() => checkTeamSlug(cleaned), 600);
-  }
-
-  function handleTeamSlugBlur() {
-    if (teamSlug) checkTeamSlug(teamSlug);
-  }
 
   function addMemberEmail() {
     const email = memberEmailInput.trim().toLowerCase();
@@ -351,9 +300,6 @@ export default function OnboardingPage() {
     if (teamOption === null) return "Selecione uma opção de equipe.";
     if (teamOption !== "solo") {
       if (!teamName.trim()) return "Informe o nome da equipe.";
-      if (!teamSlug) return "Defina um slug para a equipe.";
-      if (teamSlugAvailable === null && teamSlug) return "Aguarde a verificação do slug da equipe.";
-      if (teamSlugAvailable === false) return "Este slug de equipe já está em uso. Escolha outro.";
     }
     return "";
   }
@@ -470,11 +416,11 @@ export default function OnboardingPage() {
         }
       }
 
-      if (teamOption && teamOption !== "solo" && teamName && teamSlug) {
+      if (teamOption && teamOption !== "solo" && teamName) {
         const teamRes = await fetch("/api/teams", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ name: teamName, slug: teamSlug }),
+          body: JSON.stringify({ name: teamName }),
         });
 
         if (!teamRes.ok) {
@@ -538,6 +484,7 @@ export default function OnboardingPage() {
 
       toast.success("Configuração concluída! Bem-vindo ao Bokkai 🎉");
       router.push("/dashboard");
+      setLoading(false);
     } catch {
       setError("Ocorreu um erro inesperado. Tente novamente.");
       setLoading(false);
@@ -627,7 +574,7 @@ export default function OnboardingPage() {
                   <label className="block text-sm font-medium text-foreground mb-2">
                     Tipo de negócio *
                   </label>
-                  <div className="grid grid-cols-3 gap-2">
+                  <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
                     {(Object.entries(BUSINESS_TYPES) as [keyof typeof BUSINESS_TYPES, string][]).map(
                       ([value, label]) => {
                         const Icon = BUSINESS_TYPE_ICONS[value];
@@ -650,7 +597,7 @@ export default function OnboardingPage() {
                               />
                             )}
                             <span
-                              className={`text-xs font-medium leading-tight ${
+                              className={`text-center text-xs font-medium leading-tight break-words ${
                                 businessType === value ? "text-secondary" : "text-gray-600"
                               }`}
                             >
@@ -675,22 +622,31 @@ export default function OnboardingPage() {
                   <label className="text-sm font-medium text-foreground">
                     URL personalizada (slug) *
                   </label>
-                  <div className="mt-1 flex rounded-xl border border-gray-300 overflow-hidden focus-within:border-primary focus-within:ring-2 focus-within:ring-primary/30">
-                    <span className="inline-flex items-center bg-gray-50 px-3 text-xs text-gray-500 border-r border-gray-300 whitespace-nowrap">
-                      bokkai.com/
-                    </span>
-                    <input
-                      type="text"
-                      value={slug}
-                      onChange={(e) => handleSlugChange(e.target.value)}
-                      onBlur={handleSlugBlur}
-                      placeholder="meu-negocio"
-                      className="flex-1 px-3 py-2 text-sm outline-none bg-white"
-                    />
+                  <p className="mt-0.5 mb-1 text-xs text-gray-400">
+                    Digite o endereço que seus clientes vão usar para agendar com você.
+                  </p>
+                  <div className="flex gap-2 items-stretch">
+                    <div className="flex-1 flex rounded-xl border border-gray-300 overflow-hidden focus-within:border-primary focus-within:ring-2 focus-within:ring-primary/30">
+                      <span className="inline-flex items-center bg-gray-50 px-3 text-xs text-gray-500 border-r border-gray-300 whitespace-nowrap">
+                        bokkai.com/
+                      </span>
+                      <input
+                        type="text"
+                        value={slug}
+                        onChange={(e) => handleSlugChange(e.target.value)}
+                        placeholder="meu-negocio"
+                        className="flex-1 px-3 py-2 text-sm outline-none bg-white"
+                      />
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => checkSlug(slug)}
+                      disabled={!slug || slugChecking}
+                      className="shrink-0 rounded-xl border border-gray-300 bg-white px-3 py-2 text-xs font-medium text-gray-600 hover:border-primary hover:text-primary transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
+                    >
+                      {slugChecking ? "Verificando..." : "Verificar"}
+                    </button>
                   </div>
-                  {slugChecking && (
-                    <p className="mt-1 text-xs text-gray-400">Verificando disponibilidade...</p>
-                  )}
                   {!slugChecking && slugAvailable === true && slug && (
                     <p className="mt-1 text-xs text-green-600">✓ Slug disponível</p>
                   )}
@@ -736,8 +692,8 @@ export default function OnboardingPage() {
                   </div>
                 </div>
 
-                <div className="grid grid-cols-3 gap-3">
-                  <div className="col-span-2">
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                  <div className="col-span-1 sm:col-span-2">
                     <label className="text-sm font-medium text-foreground">
                       Rua{" "}
                       <span className="text-gray-400 font-normal">(opcional)</span>
@@ -764,7 +720,7 @@ export default function OnboardingPage() {
                   </div>
                 </div>
 
-                <div className="grid grid-cols-3 gap-3">
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
                   <div>
                     <label className="text-sm font-medium text-foreground">Bairro</label>
                     <input
@@ -879,7 +835,7 @@ export default function OnboardingPage() {
                   <p className="text-xs text-gray-400 mb-3">
                     Como você realiza seus atendimentos?
                   </p>
-                  <div className="grid grid-cols-3 gap-3">
+                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
                     {(Object.entries(SERVICE_MODES) as [keyof typeof SERVICE_MODES, string][]).map(
                       ([value, label]) => (
                         <button
@@ -893,7 +849,7 @@ export default function OnboardingPage() {
                           }`}
                         >
                           <span className="text-xl">{(() => { const MI = SERVICE_MODE_ICONS[value]; return MI ? <MI className="h-5 w-5" /> : null; })()}</span>
-                          <span className={`text-xs font-medium ${
+                          <span className={`text-center text-xs font-medium break-words ${
                             serviceMode === value ? "text-secondary" : "text-gray-600"
                           }`}>
                             {label}
@@ -1157,37 +1113,9 @@ export default function OnboardingPage() {
                         label="Nome da equipe *"
                         type="text"
                         value={teamName}
-                        onChange={(e) => handleTeamNameChange(e.target.value)}
+                        onChange={(e) => setTeamName(e.target.value)}
                         placeholder="Ex: Equipe Barbearia do João"
                       />
-
-                      <div>
-                        <label className="text-sm font-medium text-foreground">
-                          Slug da equipe *
-                        </label>
-                        <div className="mt-1 flex rounded-xl border border-gray-300 overflow-hidden focus-within:border-primary focus-within:ring-2 focus-within:ring-primary/30">
-                          <span className="inline-flex items-center bg-gray-50 px-3 text-xs text-gray-500 border-r border-gray-300 whitespace-nowrap">
-                            bokkai.com/
-                          </span>
-                          <input
-                            type="text"
-                            value={teamSlug}
-                            onChange={(e) => handleTeamSlugChange(e.target.value)}
-                            onBlur={handleTeamSlugBlur}
-                            placeholder="minha-equipe"
-                            className="flex-1 px-3 py-2 text-sm outline-none bg-white"
-                          />
-                        </div>
-                        {teamSlugChecking && (
-                          <p className="mt-1 text-xs text-gray-400">Verificando disponibilidade...</p>
-                        )}
-                        {!teamSlugChecking && teamSlugAvailable === true && teamSlug && (
-                          <p className="mt-1 text-xs text-green-600">✓ Slug disponível</p>
-                        )}
-                        {!teamSlugChecking && teamSlugAvailable === false && (
-                          <p className="mt-1 text-xs text-red-600">✗ Este slug já está em uso</p>
-                        )}
-                      </div>
 
                       <div>
                         <p className="text-sm font-medium text-foreground mb-2">

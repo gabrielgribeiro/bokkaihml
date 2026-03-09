@@ -3,7 +3,6 @@ import { notFound } from "next/navigation";
 import { Metadata } from "next";
 import { cache } from "react";
 import BookingWizard from "./BookingWizard";
-import TeamBookingPage from "./TeamBookingPage";
 
 interface Props {
   params: Promise<{ slug: string }>;
@@ -82,57 +81,15 @@ const getProfessionalData = cache(async (slug: string) => {
   };
 });
 
-const getTeamData = cache(async (slug: string) => {
-  const supabase = await createClient();
-
-  const { data: team } = await supabase
-    .from("teams")
-    .select("id, name, slug, owner_id")
-    .eq("slug", slug)
-    .single();
-
-  if (!team) return null;
-
-  // Fetch accepted members with their professional info
-  const { data: members } = await supabase
-    .from("team_members")
-    .select(
-      "id, professional_id, role, professionals(id, name, business_name, slug, logo_url)"
-    )
-    .eq("team_id", team.id)
-    .not("accepted_at", "is", null);
-
-  return {
-    team,
-    members: (members ?? []).map((m) => ({
-      ...m,
-      professional: Array.isArray(m.professionals)
-        ? m.professionals[0]
-        : m.professionals,
-    })),
-  };
-});
-
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { slug } = await params;
 
-  // Parallel: try both lookups at once (cache() deduplicates with the page)
-  const [data, teamData] = await Promise.all([
-    getProfessionalData(slug),
-    getTeamData(slug),
-  ]);
+  const data = await getProfessionalData(slug);
 
   if (data) {
     return {
       title: `Agendar com ${data.professional.business_name} | Bokkai`,
       description: `Agende online com ${data.professional.business_name}. ${data.professional.description ?? ""}`.trim(),
-    };
-  }
-
-  if (teamData) {
-    return {
-      title: `Agendar com ${teamData.team.name} | Bokkai`,
-      description: `Agende online com ${teamData.team.name}.`,
     };
   }
 
@@ -142,11 +99,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 export default async function BookingPage({ params }: Props) {
   const { slug } = await params;
 
-  // Parallel: both cached from generateMetadata call
-  const [data, teamData] = await Promise.all([
-    getProfessionalData(slug),
-    getTeamData(slug),
-  ]);
+  const data = await getProfessionalData(slug);
 
   if (data) {
     return (
@@ -156,15 +109,6 @@ export default async function BookingPage({ params }: Props) {
         activeDaysOfWeek={data.activeDaysOfWeek}
         blockedDates={data.blockedDates}
         teamMembers={data.teamMembers}
-      />
-    );
-  }
-
-  if (teamData) {
-    return (
-      <TeamBookingPage
-        team={teamData.team}
-        members={teamData.members}
       />
     );
   }

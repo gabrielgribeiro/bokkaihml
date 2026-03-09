@@ -77,7 +77,7 @@ export async function middleware(request: NextRequest) {
           options = RATE_LIMITS.booking;
         }
 
-        const result = rateLimit(`${ip}:${pathname}`, options);
+        const result = await rateLimit(`${ip}:${pathname}`, options);
         if (!result.success) {
           return rateLimitedResponse(result.limit, result.remaining, result.resetAt);
         }
@@ -110,7 +110,8 @@ export async function middleware(request: NextRequest) {
   const needsProfessionalCheck =
     (isClientDashboardRoute && user) ||
     (isClientAuthRoute && user) ||
-    (isDashboardRoute && user);
+    (isDashboardRoute && user) ||
+    (isAuthRoute && user);
 
   let isProfessional: boolean | null = null;
   if (needsProfessionalCheck) {
@@ -151,6 +152,10 @@ export async function middleware(request: NextRequest) {
 
   // Authenticated users should not see auth pages
   if (isAuthRoute && user) {
+    if (isProfessional === false) {
+      const clientDashboardUrl = new URL("/client/dashboard", request.url);
+      return NextResponse.redirect(clientDashboardUrl);
+    }
     const dashboardUrl = new URL("/dashboard", request.url);
     return NextResponse.redirect(dashboardUrl);
   }

@@ -1,12 +1,6 @@
 import { createClient } from "@/lib/supabase/server";
 import { NextRequest, NextResponse } from "next/server";
 
-function maskEmail(email: string): string {
-  const [local, domain] = email.split("@");
-  if (local.length <= 2) return `${local[0]}***@${domain}`;
-  return `${local.slice(0, 2)}***@${domain}`;
-}
-
 function normalizePhone(phone: string): string {
   return phone.replace(/\D/g, "");
 }
@@ -82,11 +76,7 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ exists: false });
     }
 
-    return NextResponse.json({
-      exists: true,
-      name: client.name,
-      email_hint: maskEmail(client.email),
-    });
+    return NextResponse.json({ exists: true });
   } catch {
     return NextResponse.json(
       { error: "Erro interno do servidor." },

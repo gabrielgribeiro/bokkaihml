@@ -152,6 +152,7 @@ export async function GET() {
     const { data: clientRatingRows } = await supabase
       .from("appointments")
       .select("client_id, client_rating")
+      .or(`professional_id.eq.${user.id},store_id.eq.${user.id}`)
       .in("client_id", clientIds)
       .not("client_rating", "is", null);
 

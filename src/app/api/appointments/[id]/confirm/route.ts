@@ -47,6 +47,7 @@ export async function PATCH(
       .from("appointments")
       .update({ status: "confirmed" })
       .eq("id", id)
+      .or(`professional_id.eq.${user.id},store_id.eq.${user.id}`)
       .select()
       .single();
 

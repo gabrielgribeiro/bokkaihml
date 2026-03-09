@@ -68,18 +68,6 @@ export async function DELETE(
       return NextResponse.json({ error: deleteError.message }, { status: 500 });
     }
 
-    // If the member had accepted (has a real account), delete their professional + auth
-    if (memberToRemove.accepted_at && memberToRemove.professional_id) {
-      // Delete professional record (cascades to services, availability, etc.)
-      await admin
-        .from("professionals")
-        .delete()
-        .eq("id", memberToRemove.professional_id);
-
-      // Delete auth user
-      await admin.auth.admin.deleteUser(memberToRemove.professional_id);
-    }
-
     return NextResponse.json({ success: true });
   } catch {
     return NextResponse.json(

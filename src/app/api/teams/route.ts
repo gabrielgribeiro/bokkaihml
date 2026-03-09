@@ -62,7 +62,7 @@ export async function GET() {
   }
 }
 
-export async function POST(_request: NextRequest) {
+export async function POST(request: NextRequest) {
   try {
     const supabase = await createClient();
     const {
@@ -96,7 +96,16 @@ export async function POST(_request: NextRequest) {
 
     const baseName = professional?.business_name ?? professional?.name ?? "Loja";
     const baseSlug = professional?.slug ?? user.id.substring(0, 8);
-    const name = `${baseName} Equipe`;
+
+    let bodyName: string | undefined;
+    try {
+      const body = await request.json();
+      if (typeof body?.name === "string" && body.name.trim()) {
+        bodyName = body.name.trim();
+      }
+    } catch { /* no body */ }
+
+    const name = bodyName ?? `${baseName} Equipe`;
     const slug = `${baseSlug}-equipe-${Date.now()}`;
 
     // Create team

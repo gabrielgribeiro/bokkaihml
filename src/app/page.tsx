@@ -28,6 +28,7 @@ import {
 } from "lucide-react";
 import { LandingHeader } from "@/components/landing/LandingHeader";
 import { LandingFooter } from "@/components/landing/LandingFooter";
+import { ProfessionalCtaLink } from "@/components/landing/ProfessionalCtaLink";
 import { ViewportFadeIn } from "@/components/ui/animations";
 import type { LucideIcon } from "lucide-react";
 
@@ -268,13 +269,13 @@ export default function Home() {
               Como você quer continuar?
             </p>
             <div className="flex flex-col gap-3 sm:flex-row sm:justify-center">
-              <Link
+              <ProfessionalCtaLink
                 href="/register"
                 className="inline-flex items-center justify-center gap-2 rounded-xl bg-secondary px-8 py-4 text-base font-bold text-white shadow-lg hover:bg-secondary/90 transition-all hover:shadow-xl hover:-translate-y-0.5 active:translate-y-0"
               >
                 Sou profissional / tenho uma loja
                 <ArrowRight className="h-4 w-4" />
-              </Link>
+              </ProfessionalCtaLink>
               <Link
                 href="/client/login"
                 className="inline-flex items-center justify-center gap-2 rounded-xl border border-white/20 bg-white/10 px-8 py-4 text-base font-semibold text-white hover:bg-white/20 transition-all"
@@ -282,9 +283,6 @@ export default function Home() {
                 Quero fazer um agendamento
               </Link>
             </div>
-            <p className="mt-4 text-xs text-blue-300">
-              Profissional: sem cartão de crédito · Configure em menos de 2 minutos
-            </p>
           </div>
 
           {/* Dashboard Mockup */}
@@ -294,7 +292,7 @@ export default function Home() {
                 <span className="text-sm font-semibold text-white">Painel de hoje</span>
                 <span className="text-xs text-blue-300">Terça, 08 de Mar</span>
               </div>
-              <div className="grid grid-cols-3 gap-3 mb-4">
+              <div className="mb-4 grid grid-cols-1 gap-3 sm:grid-cols-3">
                 {[
                   { label: "Agendamentos hoje", value: "12", color: "text-secondary" },
                   { label: "Novos clientes", value: "34", color: "text-accent" },
@@ -304,7 +302,7 @@ export default function Home() {
                     <p className={`font-heading text-2xl font-bold ${stat.color}`}>
                       {stat.value}
                     </p>
-                    <p className="text-xs text-blue-300 mt-1 leading-tight">{stat.label}</p>
+                    <p className="mt-1 text-xs leading-tight text-blue-300 break-words">{stat.label}</p>
                   </div>
                 ))}
               </div>
@@ -318,9 +316,9 @@ export default function Home() {
                     key={appt.name}
                     className="flex items-center justify-between rounded-lg bg-white/10 px-4 py-2.5"
                   >
-                    <div className="flex items-center gap-2">
+                    <div className="min-w-0 flex items-center gap-2">
                       <span className="h-1.5 w-1.5 rounded-full bg-secondary" />
-                      <span className="text-sm text-white">{appt.name}</span>
+                      <span className="truncate text-sm text-white">{appt.name}</span>
                     </div>
                     <div className="flex items-center gap-2">
                       <span className="text-xs text-blue-300">{appt.time}</span>
@@ -457,12 +455,12 @@ export default function Home() {
           </div>
 
           <ViewportFadeIn className="mt-14 text-center">
-            <Link
+            <ProfessionalCtaLink
               href="/register"
               className="inline-flex items-center gap-2 rounded-xl bg-secondary px-8 py-3.5 text-sm font-bold text-white shadow-md hover:bg-secondary/90 transition-all hover:-translate-y-0.5"
             >
               Criar minha conta grátis <ArrowRight className="h-4 w-4" />
-            </Link>
+            </ProfessionalCtaLink>
           </ViewportFadeIn>
         </div>
       </section>
@@ -645,12 +643,12 @@ export default function Home() {
                   ))}
                 </ul>
 
-                <Link
+                <ProfessionalCtaLink
                   href="/register"
                   className="block w-full rounded-xl bg-secondary px-6 py-3.5 text-base font-bold text-white text-center hover:bg-secondary/90 transition-colors shadow-md"
                 >
                   Começar grátis agora
-                </Link>
+                </ProfessionalCtaLink>
               </div>
             </ViewportFadeIn>
 
@@ -738,13 +736,13 @@ export default function Home() {
               Seus clientes agendam sozinhos.
             </p>
             <div className="mt-10 flex flex-col gap-3 sm:flex-row sm:justify-center">
-              <Link
+              <ProfessionalCtaLink
                 href="/register"
                 className="inline-flex items-center justify-center gap-2 rounded-xl bg-secondary px-10 py-4 text-lg font-bold text-white shadow-xl hover:bg-secondary/90 transition-all hover:shadow-2xl hover:-translate-y-0.5 active:translate-y-0"
               >
                 Criar minha conta grátis
                 <ArrowRight className="h-5 w-5" />
-              </Link>
+              </ProfessionalCtaLink>
               <Link
                 href="/client/login"
                 className="inline-flex items-center justify-center gap-2 rounded-xl border border-white/20 bg-white/10 px-10 py-4 text-lg font-semibold text-white hover:bg-white/20 transition-all"

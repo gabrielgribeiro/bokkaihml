@@ -1063,20 +1063,62 @@ function ReviewsTab() {
 function RecentStoresTab() {
   const [professionals, setProfessionals] = useState<{ id: string; name: string; business_name: string; slug: string }[]>([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
 
-  useEffect(() => {
-    fetch("/api/client/appointments?status=completed&limit=20")
-      .then((r) => r.json())
-      .then((data) => {
-        const appts: { store: { id: string; name: string; business_name: string; slug: string } | null }[] = data.appointments ?? [];
-        const seen = new Map<string, { id: string; name: string; business_name: string; slug: string }>();
-        for (const appt of appts) { const p = appt.store; if (p && !seen.has(p.id)) seen.set(p.id, p); }
-        setProfessionals(Array.from(seen.values()).slice(0, 5));
-      })
-      .finally(() => setLoading(false));
+  const fetchRecentStores = useCallback(async () => {
+    setLoading(true);
+    setError("");
+    try {
+      const res = await fetch("/api/client/appointments?status=all&limit=100");
+      const data = await res.json();
+      if (!res.ok) {
+        setError(data.error ?? "Não foi possível carregar as lojas recentes.");
+        setProfessionals([]);
+        return;
+      }
+
+      const appts: {
+        store: { id: string; name: string; business_name: string; slug: string } | null;
+        professionals?: { id: string; name: string; business_name: string; slug: string } | null;
+      }[] = data.appointments ?? [];
+      const seen = new Map<string, { id: string; name: string; business_name: string; slug: string }>();
+      for (const appt of appts) {
+        const p = appt.store ?? appt.professionals ?? null;
+        if (p && !seen.has(p.id)) seen.set(p.id, p);
+      }
+      setProfessionals(Array.from(seen.values()).slice(0, 5));
+    } catch {
+      setError("Não foi possível carregar as lojas recentes.");
+      setProfessionals([]);
+    } finally {
+      setLoading(false);
+    }
   }, []);
 
+  useEffect(() => {
+    fetchRecentStores();
+  }, [fetchRecentStores]);
+
   if (loading) return <div className="space-y-3">{[1, 2].map((i) => <div key={i} className="h-20 rounded-3xl bg-gray-100 animate-pulse" />)}</div>;
+
+  if (error) {
+    return (
+      <div className="flex flex-col items-center justify-center py-20 text-center">
+        <div className="flex h-24 w-24 items-center justify-center rounded-3xl bg-red-50 mb-5">
+          <Building2 className="h-12 w-12 text-red-300" />
+        </div>
+        <p className="font-bold text-gray-700 text-lg">Erro ao carregar lojas recentes</p>
+        <p className="text-sm text-gray-400 mt-1.5">{error}</p>
+        <button
+          type="button"
+          onClick={fetchRecentStores}
+          className="mt-4 rounded-2xl border border-gray-200 bg-white px-4 py-2 text-xs font-bold text-gray-600 hover:bg-gray-50 transition-colors"
+        >
+          Tentar novamente
+        </button>
+      </div>
+    );
+  }
 
   if (professionals.length === 0) {
     return (

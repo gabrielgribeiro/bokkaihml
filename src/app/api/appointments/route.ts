@@ -29,10 +29,15 @@ export async function GET(request: NextRequest) {
       timeZone: "America/Sao_Paulo",
     });
 
+    // Use adminClient for all DB queries here so the clients JOIN is not
+    // blocked by RLS (clients table only has SELECT policies for the client
+    // themselves, not for professionals). Auth is already verified above.
+    const adminClient = createAdminClient();
+
     // If searching by client name, resolve matching client IDs first
     let clientIds: string[] | null = null;
     if (search && search.trim()) {
-      const { data: matchingClients } = await supabase
+      const { data: matchingClients } = await adminClient
         .from("clients")
         .select("id")
         .ilike("name", `%${search.trim()}%`);
@@ -42,7 +47,7 @@ export async function GET(request: NextRequest) {
       clientIds = matchingClients.map((c: { id: string }) => c.id);
     }
 
-    let query = supabase
+    let query = adminClient
       .from("appointments")
       .select(
         "id, professional_id, store_id, date, start_time, end_time, status, notes, service_mode, client_address, cancelled_at, cancellation_reason, created_at, service_id, client_id, services(id, name, price_cents, duration_minutes), clients(id, name, email, phone), professionals!professional_id(id, name)",
@@ -65,8 +70,19 @@ export async function GET(request: NextRequest) {
     // status === "all" → no status filter
 
     // Date range
-    if (date_from) query = query.gte("date", date_from);
-    if (date_to) query = query.lte("date", date_to);
+    const dateFormatRe = /^\d{4}-\d{2}-\d{2}$/;
+    if (date_from) {
+      if (!dateFormatRe.test(date_from)) {
+        return NextResponse.json({ error: "Formato de date_from inválido." }, { status: 400 });
+      }
+      query = query.gte("date", date_from);
+    }
+    if (date_to) {
+      if (!dateFormatRe.test(date_to)) {
+        return NextResponse.json({ error: "Formato de date_to inválido." }, { status: 400 });
+      }
+      query = query.lte("date", date_to);
+    }
 
     // Service filter
     if (service_id) query = query.eq("service_id", service_id);
@@ -159,7 +175,7 @@ export async function POST(request: NextRequest) {
       assignedId !== storeId
         ? supabase
             .from("professionals")
-            .select("slot_interval_minutes")
+          .select("slot_interval_minutes, email, name, business_name")
             .eq("id", assignedId)
             .single()
         : Promise.resolve({ data: null, error: null }),
@@ -179,6 +195,94 @@ export async function POST(request: NextRequest) {
       );
     }
 
+    // Security validation: owner can always execute store services.
+    // Team members must belong to the owner's team and be explicitly enabled for the service.
+    if (assignedId !== storeId) {
+      const { data: team, error: teamError } = await adminClient
+        .from("teams")
+        .select("id")
+        .eq("owner_id", storeId)
+        .maybeSingle();
+
+      if (teamError) {
+        console.error("[appointments] teamLookupError:", teamError);
+        return NextResponse.json(
+          { error: "Erro ao validar equipe da loja." },
+          { status: 500 }
+        );
+      }
+
+      if (!team) {
+        return NextResponse.json(
+          { error: "Profissional selecionado não pertence à loja." },
+          { status: 403 }
+        );
+      }
+
+      const { data: teamMember, error: memberError } = await adminClient
+        .from("team_members")
+        .select("id")
+        .eq("team_id", team.id)
+        .eq("professional_id", assignedId)
+        .not("accepted_at", "is", null)
+        .maybeSingle();
+
+      if (memberError) {
+        console.error("[appointments] memberLookupError:", memberError);
+        return NextResponse.json(
+          { error: "Erro ao validar membro da equipe." },
+          { status: 500 }
+        );
+      }
+
+      if (!teamMember) {
+        return NextResponse.json(
+          { error: "Profissional selecionado não pertence à loja." },
+          { status: 403 }
+        );
+      }
+
+      let canExecuteService = false;
+
+      const byTeamMember = await adminClient
+        .from("team_member_services")
+        .select("id")
+        .eq("team_member_id", teamMember.id)
+        .eq("service_id", service_id)
+        .maybeSingle();
+
+      if (byTeamMember.data) {
+        canExecuteService = true;
+      } else {
+        const byProfessional = await adminClient
+          .from("team_member_services")
+          .select("id")
+          .eq("professional_id", assignedId)
+          .eq("service_id", service_id)
+          .maybeSingle();
+
+        if (byProfessional.data) {
+          canExecuteService = true;
+        } else if (byTeamMember.error && byProfessional.error) {
+          console.error("[appointments] memberServiceLookupError:", {
+            byTeamMember: byTeamMember.error,
+            byProfessional: byProfessional.error,
+          });
+          return NextResponse.json(
+            { error: "Erro ao validar serviços do membro." },
+            { status: 500 }
+          );
+        }
+      }
+
+      if (!canExecuteService) {
+        return NextResponse.json(
+          { error: "Este profissional não está habilitado para este serviço." },
+          { status: 403 }
+        );
+      }
+    }
+
     // Compute end_time
     const [h, m] = start_time.split(":").map(Number);
     const endTotal = h * 60 + m + service.duration_minutes;
@@ -196,21 +300,21 @@ export async function POST(request: NextRequest) {
       { data: appointments },
       { data: blockedDates },
     ] = await Promise.all([
-      supabase
+      adminClient
         .from("availability")
         .select("*")
         .eq("professional_id", assignedId)
         .eq("day_of_week", dayOfWeek)
         .maybeSingle(),
-      supabase
+      adminClient
         .from("appointments")
         .select("start_time, end_time")
         .eq("professional_id", assignedId)
         .eq("date", date)
         .neq("status", "cancelled"),
-      supabase
+      adminClient
         .from("blocked_dates")
-        .select("date")
+        .select("date, start_time, end_time")
         .eq("professional_id", assignedId),
     ]);
 
@@ -220,7 +324,11 @@ export async function POST(request: NextRequest) {
       availability: availability ?? null,
       slotIntervalMinutes,
       existingAppointments: appointments ?? [],
-      blockedDates: (blockedDates ?? []).map((b: { date: string }) => b.date),
+      blockedDates: (blockedDates ?? []).map((b: { date: string; start_time: string | null; end_time: string | null }) => ({
+        date: b.date,
+        start_time: b.start_time,
+        end_time: b.end_time,
+      })),
     });
 
     const isAvailable = availableSlots.some((s) => s.time === start_time);
@@ -300,8 +408,10 @@ export async function POST(request: NextRequest) {
     }
 
     // Fire-and-forget: notify professional about new pending appointment
+    const professionalNotification = assignedProfessional ?? professional;
+
     sendAppointmentNotificationToProfessional({
-      professionalEmail: professional.email,
+      professionalEmail: professionalNotification.email,
       clientName: client_name,
       clientEmail: client_email,
       clientPhone: client_phone ?? null,

@@ -25,13 +25,19 @@ export interface AppointmentInput {
   end_time: string;
 }
 
+export interface BlockedSlot {
+  date: string;          // YYYY-MM-DD
+  start_time?: string | null; // HH:MM — null/undefined means full-day
+  end_time?: string | null;   // HH:MM — null/undefined means full-day
+}
+
 export interface SlotInput {
   date: string; // YYYY-MM-DD
   serviceDurationMinutes: number;
   availability: AvailabilityInput | null;
   slotIntervalMinutes: number;
   existingAppointments: AppointmentInput[];
-  blockedDates: string[]; // YYYY-MM-DD strings
+  blockedDates: BlockedSlot[];
 }
 
 export interface Slot {
@@ -49,8 +55,11 @@ export function calculateSlots(input: SlotInput): Slot[] {
     blockedDates,
   } = input;
 
-  // 1. Check if date is blocked
-  if (blockedDates.includes(date)) return [];
+  // 1. Check if date is fully blocked
+  const fullDayBlock = blockedDates.find(
+    (b) => b.date === date && !b.start_time
+  );
+  if (fullDayBlock) return [];
 
   // 2. Check if availability exists and is active
   if (!availability || !availability.active) return [];
@@ -84,7 +93,17 @@ export function calculateSlots(input: SlotInput): Slot[] {
         return current < apptEnd && slotEnd > apptStart;
       });
 
-      if (!hasConflict) {
+      // 6. Skip slots that fall within a partial-day block
+      const partialBlocks = blockedDates.filter(
+        (b) => b.date === date && b.start_time && b.end_time
+      );
+      const inPartialBlock = partialBlocks.some((b) => {
+        const blockStart = timeToMinutes(b.start_time!);
+        const blockEnd = timeToMinutes(b.end_time!);
+        return current < blockEnd && slotEnd > blockStart;
+      });
+
+      if (!hasConflict && !inPartialBlock) {
         slots.push({ time: minutesToTime(current), available: true });
       }
     }

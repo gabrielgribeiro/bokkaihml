@@ -22,7 +22,9 @@ export default function AdminGuard({ children }: { children: React.ReactNode }) 
           setAllowed(true);
         }
       })
-      .catch(() => setAllowed(true));
+      .catch(() => {
+        router.replace("/dashboard");
+      });
   }, [router]);
 
   if (!allowed) {

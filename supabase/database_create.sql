@@ -115,7 +115,10 @@ CREATE TABLE appointments (
   service_mode TEXT DEFAULT 'presencial',
   client_address TEXT,
   reminder_sent_at TIMESTAMPTZ,
-  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+  price_cents INTEGER,
+  client_rating INTEGER CHECK (client_rating BETWEEN 1 AND 5),
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  CONSTRAINT appointments_times_check CHECK (start_time < end_time)
 );
 
 -- ── Blocked Dates ─────────────────────────────────────────────────────────────
@@ -125,7 +128,9 @@ CREATE TABLE blocked_dates (
   professional_id UUID NOT NULL REFERENCES professionals(id) ON DELETE CASCADE,
   date DATE NOT NULL,
   reason TEXT,
-  UNIQUE(professional_id, date)
+  start_time TIME,   -- NULL = full-day block
+  end_time TIME      -- NULL = full-day block
+  -- No UNIQUE constraint: multiple time-range blocks are allowed per day
 );
 
 -- ── Teams ─────────────────────────────────────────────────────────────────────
@@ -187,6 +192,9 @@ CREATE INDEX idx_service_categories_professional ON service_categories(professio
 CREATE INDEX idx_reviews_professional ON reviews(professional_id);
 CREATE INDEX idx_reviews_client ON reviews(client_id);
 CREATE INDEX idx_reviews_appointment ON reviews(appointment_id);
+CREATE UNIQUE INDEX appointments_no_double_book
+  ON appointments (professional_id, date, start_time)
+  WHERE status != 'cancelled';
 
 -- ============================================================================
 -- ROW LEVEL SECURITY
@@ -252,22 +260,16 @@ CREATE POLICY "appointments_select_client" ON appointments
     )
   );
 
-CREATE POLICY "appointments_public_select_for_slots" ON appointments
-  FOR SELECT USING (TRUE);
-
-CREATE POLICY "appointments_insert_booking" ON appointments
-  FOR INSERT WITH CHECK (TRUE);
-
 CREATE POLICY "appointments_select_store_owner" ON appointments
   FOR SELECT USING (auth.uid()::text = store_id::text);
 
 CREATE POLICY "appointments_manage_store_owner" ON appointments
   FOR ALL USING (auth.uid()::text = store_id::text);
+-- NOTE: appointments_public_select_for_slots and appointments_insert_booking
+-- (USING TRUE) have been intentionally removed. Slot checks and booking inserts
+-- are performed via adminClient in the API which bypasses RLS.
 
 -- ── Clients ───────────────────────────────────────────────────────────────────
-
-CREATE POLICY "clients_insert_anyone" ON clients
-  FOR INSERT WITH CHECK (TRUE);
 
 CREATE POLICY "clients_select_own" ON clients
   FOR SELECT USING (auth.uid()::text = id::text);
@@ -281,11 +283,22 @@ CREATE POLICY "clients_update_auth" ON clients
 CREATE POLICY "clients_delete_auth" ON clients
   FOR DELETE USING (auth.uid() = auth_id);
 
-CREATE POLICY "clients_select_for_booking" ON clients
-  FOR SELECT USING (TRUE);
-
-CREATE POLICY "clients_update_for_booking" ON clients
-  FOR UPDATE USING (TRUE);
+CREATE POLICY "clients_select_for_professionals" ON clients
+  FOR SELECT
+  USING (
+    EXISTS (
+      SELECT 1
+      FROM appointments
+      WHERE appointments.client_id = clients.id
+        AND (
+          appointments.professional_id = auth.uid()
+          OR appointments.store_id     = auth.uid()
+        )
+    )
+  );
+-- NOTE: clients_insert_anyone, clients_select_for_booking, clients_update_for_booking
+-- (USING TRUE) have been intentionally removed. These operations are performed
+-- via adminClient in the booking API which bypasses RLS.
 
 -- ── Blocked Dates ─────────────────────────────────────────────────────────────
 
@@ -378,18 +391,77 @@ INSERT INTO storage.buckets (id, name, public) VALUES ('services', 'services', t
 INSERT INTO storage.buckets (id, name, public) VALUES ('reviews', 'reviews', true) ON CONFLICT DO NOTHING;
 
 -- ── Storage Policies ──────────────────────────────────────────────────────────
+-- Buckets are public (public: true) so anonymous SELECT is fine.
+-- Write operations are restricted to authenticated owners by folder prefix.
 
-CREATE POLICY "allow_all_logos" ON storage.objects 
-  FOR ALL USING (bucket_id = 'logos') 
-  WITH CHECK (bucket_id = 'logos');
+-- logos
+CREATE POLICY "logos_select_public" ON storage.objects
+  FOR SELECT USING (bucket_id = 'logos');
 
-CREATE POLICY "allow_all_services_storage" ON storage.objects 
-  FOR ALL USING (bucket_id = 'services') 
-  WITH CHECK (bucket_id = 'services');
+CREATE POLICY "logos_insert_own" ON storage.objects
+  FOR INSERT WITH CHECK (
+    bucket_id = 'logos' AND
+    auth.uid() IS NOT NULL AND
+    (storage.foldername(name))[1] = auth.uid()::text
+  );
 
-CREATE POLICY "allow_all_reviews_storage" ON storage.objects 
-  FOR ALL USING (bucket_id = 'reviews') 
-  WITH CHECK (bucket_id = 'reviews');
+CREATE POLICY "logos_update_own" ON storage.objects
+  FOR UPDATE USING (
+    bucket_id = 'logos' AND
+    (storage.foldername(name))[1] = auth.uid()::text
+  );
+
+CREATE POLICY "logos_delete_own" ON storage.objects
+  FOR DELETE USING (
+    bucket_id = 'logos' AND
+    (storage.foldername(name))[1] = auth.uid()::text
+  );
+
+-- services
+CREATE POLICY "services_storage_select_public" ON storage.objects
+  FOR SELECT USING (bucket_id = 'services');
+
+CREATE POLICY "services_storage_insert_own" ON storage.objects
+  FOR INSERT WITH CHECK (
+    bucket_id = 'services' AND
+    auth.uid() IS NOT NULL AND
+    (storage.foldername(name))[1] = auth.uid()::text
+  );
+
+CREATE POLICY "services_storage_update_own" ON storage.objects
+  FOR UPDATE USING (
+    bucket_id = 'services' AND
+    (storage.foldername(name))[1] = auth.uid()::text
+  );
+
+CREATE POLICY "services_storage_delete_own" ON storage.objects
+  FOR DELETE USING (
+    bucket_id = 'services' AND
+    (storage.foldername(name))[1] = auth.uid()::text
+  );
+
+-- reviews
+CREATE POLICY "reviews_storage_select_public" ON storage.objects
+  FOR SELECT USING (bucket_id = 'reviews');
+
+CREATE POLICY "reviews_storage_insert_own" ON storage.objects
+  FOR INSERT WITH CHECK (
+    bucket_id = 'reviews' AND
+    auth.uid() IS NOT NULL AND
+    (storage.foldername(name))[1] = auth.uid()::text
+  );
+
+CREATE POLICY "reviews_storage_update_own" ON storage.objects
+  FOR UPDATE USING (
+    bucket_id = 'reviews' AND
+    (storage.foldername(name))[1] = auth.uid()::text
+  );
+
+CREATE POLICY "reviews_storage_delete_own" ON storage.objects
+  FOR DELETE USING (
+    bucket_id = 'reviews' AND
+    (storage.foldername(name))[1] = auth.uid()::text
+  );
 
 -- ============================================================================
 -- FIM DO SCRIPT DE CRIAÇÃO

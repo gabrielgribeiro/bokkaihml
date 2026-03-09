@@ -1,3 +1,4 @@
+import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 import { NextRequest, NextResponse } from "next/server";
 import { calculateSlots } from "@/lib/slots";
@@ -17,6 +18,7 @@ export async function GET(request: NextRequest) {
     }
 
     const supabase = await createClient();
+    const adminClient = createAdminClient();
 
     const [
       { data: service },
@@ -64,7 +66,7 @@ export async function GET(request: NextRequest) {
         .eq("professional_id", professionalId)
         .eq("day_of_week", dayOfWeek)
         .maybeSingle(),
-      supabase
+      adminClient
         .from("appointments")
         .select("start_time, end_time")
         .eq("professional_id", professionalId)
@@ -72,7 +74,7 @@ export async function GET(request: NextRequest) {
         .neq("status", "cancelled"),
       supabase
         .from("blocked_dates")
-        .select("date")
+        .select("date, start_time, end_time")
         .eq("professional_id", professionalId),
     ]);
 
@@ -82,7 +84,11 @@ export async function GET(request: NextRequest) {
       availability: availability ?? null,
       slotIntervalMinutes: professional.slot_interval_minutes,
       existingAppointments: appointments ?? [],
-      blockedDates: (blockedDates ?? []).map((b: { date: string }) => b.date),
+      blockedDates: (blockedDates ?? []).map((b: { date: string; start_time: string | null; end_time: string | null }) => ({
+        date: b.date,
+        start_time: b.start_time,
+        end_time: b.end_time,
+      })),
     });
 
     return NextResponse.json(
