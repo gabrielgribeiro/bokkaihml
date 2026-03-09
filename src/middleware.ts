@@ -1,6 +1,5 @@
 import { type NextRequest, NextResponse } from "next/server";
 import { updateSession } from "@/lib/supabase/middleware";
-import { createServerClient } from "@supabase/ssr";
 import { rateLimit, getClientIp, RATE_LIMITS, type RateLimitOptions } from "@/lib/rate-limit";
 
 /** Returns a 429 JSON response with rate-limit headers */
@@ -22,32 +21,6 @@ function rateLimitedResponse(
       },
     }
   );
-}
-
-// Helper: create a one-off Supabase client inside middleware
-function createMiddlewareSupabase(request: NextRequest) {
-  const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  const supabaseKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
-  if (!supabaseUrl || !supabaseKey) return null;
-
-  let res = NextResponse.next({ request });
-  const supabase = createServerClient(supabaseUrl, supabaseKey, {
-    cookies: {
-      getAll() {
-        return request.cookies.getAll();
-      },
-      setAll(cookiesToSet) {
-        cookiesToSet.forEach(({ name, value }) =>
-          request.cookies.set(name, value)
-        );
-        res = NextResponse.next({ request });
-        cookiesToSet.forEach(({ name, value, options }) =>
-          res.cookies.set(name, value, options)
-        );
-      },
-    },
-  });
-  return supabase;
 }
 
 export async function middleware(request: NextRequest) {
@@ -88,7 +61,7 @@ export async function middleware(request: NextRequest) {
     return supabaseResponse;
   }
 
-  const { supabaseResponse, user } = await updateSession(request);
+  const { supabaseResponse, user, supabase } = await updateSession(request);
 
   const isDashboardRoute = pathname.startsWith("/dashboard");
   const isOnboardingRoute = pathname === "/dashboard/onboarding";
@@ -114,16 +87,13 @@ export async function middleware(request: NextRequest) {
     (isAuthRoute && user);
 
   let isProfessional: boolean | null = null;
-  if (needsProfessionalCheck) {
-    const supabase = createMiddlewareSupabase(request);
-    if (supabase) {
-      const { data: professional } = await supabase
-        .from("professionals")
-        .select("id")
-        .eq("id", user!.id)
-        .maybeSingle();
-      isProfessional = !!professional;
-    }
+  if (needsProfessionalCheck && supabase) {
+    const { data: professional } = await supabase
+      .from("professionals")
+      .select("id")
+      .eq("id", user!.id)
+      .maybeSingle();
+    isProfessional = !!professional;
   }
 
   // Unauthenticated users cannot access /client/* protected routes

@@ -54,7 +54,7 @@ export async function POST(request: NextRequest) {
     const { data: client, error: clientError } = await supabase
       .from("clients")
       .select("*")
-      .eq("email", email)
+      .eq("auth_id", data.user.id)
       .maybeSingle();
 
     if (clientError) {

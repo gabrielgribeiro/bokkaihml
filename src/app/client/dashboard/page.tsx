@@ -1156,18 +1156,33 @@ function ClientDashboardContent() {
   const searchParams = useSearchParams();
   const [client, setClient] = useState<Client | null>(null);
   const [loading, setLoading] = useState(true);
+  const [profileError, setProfileError] = useState(false);
   const [activeTab, setActiveTab] = useState<DashboardTab>("upcoming");
   const reviewAppointmentId = searchParams.get("review");
 
   useEffect(() => { if (reviewAppointmentId) setActiveTab("history"); }, [reviewAppointmentId]);
 
-  useEffect(() => {
+  const fetchProfile = useCallback(() => {
+    setProfileError(false);
+    setLoading(true);
     fetch("/api/client/profile")
-      .then((r) => { if (!r.ok) throw new Error(); return r.json(); })
-      .then((d) => setClient(d.client))
-      .catch(() => router.push("/client/login"))
+      .then(async (r) => {
+        if (r.status === 401) {
+          router.push("/client/login");
+          return;
+        }
+        if (!r.ok) {
+          setProfileError(true);
+          return;
+        }
+        const d = await r.json();
+        setClient(d.client);
+      })
+      .catch(() => setProfileError(true))
       .finally(() => setLoading(false));
   }, [router]);
+
+  useEffect(() => { fetchProfile(); }, [fetchProfile]);
 
   async function handleLogout() {
     const supabase = createClient();
@@ -1180,6 +1195,20 @@ function ClientDashboardContent() {
     return (
       <div className="min-h-screen bg-gray-50 flex items-center justify-center">
         <Zap className="h-8 w-8 text-secondary animate-pulse" />
+      </div>
+    );
+  }
+  if (profileError) {
+    return (
+      <div className="min-h-screen bg-gray-50 flex flex-col items-center justify-center gap-4">
+        <p className="text-gray-600">Não foi possível carregar seu perfil. Tente novamente.</p>
+        <button
+          onClick={fetchProfile}
+          className="flex items-center gap-2 rounded-xl bg-secondary px-4 py-2 text-sm font-semibold text-white hover:bg-secondary/90"
+        >
+          <RefreshCw className="h-4 w-4" />
+          Tentar novamente
+        </button>
       </div>
     );
   }
