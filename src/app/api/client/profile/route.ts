@@ -1,3 +1,4 @@
+import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 import { NextRequest, NextResponse } from "next/server";
 
@@ -12,7 +13,10 @@ export async function GET() {
       return NextResponse.json({ error: "Não autorizado." }, { status: 401 });
     }
 
-    const { data: client, error } = await supabase
+    // Use admin client to avoid RLS recursion on clients table
+    // (clients SELECT policies reference appointments which reference clients)
+    const admin = createAdminClient();
+    const { data: client, error } = await admin
       .from("clients")
       .select("*")
       .eq("auth_id", user.id)
@@ -31,7 +35,7 @@ export async function GET() {
         user.email?.split("@")[0] ||
         "Cliente";
 
-      const { data: newClient, error: insertError } = await supabase
+      const { data: newClient, error: insertError } = await admin
         .from("clients")
         .insert({ auth_id: user.id, name, email: user.email })
         .select()
@@ -80,7 +84,9 @@ export async function PUT(request: NextRequest) {
     if (gender !== undefined) updates.gender = gender ?? null;
     if (birth_date !== undefined) updates.birth_date = birth_date ?? null;
 
-    const { data: client, error } = await supabase
+    // Use admin client to avoid RLS recursion on clients table
+    const admin = createAdminClient();
+    const { data: client, error } = await admin
       .from("clients")
       .update(updates)
       .eq("auth_id", user.id)

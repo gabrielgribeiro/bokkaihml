@@ -36,8 +36,14 @@ export async function GET(request: NextRequest) {
       }
 
       if (type === "client") {
+        // Use the admin client to bypass RLS on the clients table — the RLS
+        // policies on clients reference appointments which in turn reference
+        // clients, causing infinite recursion when evaluated with a regular
+        // (RLS-enabled) Supabase client.
+        const admin = createAdminClient();
+
         // Ensure a client record exists in the clients table
-        const { data: existingClient, error: lookupError } = await supabase
+        const { data: existingClient, error: lookupError } = await admin
           .from("clients")
           .select("id")
           .eq("auth_id", user.id)
@@ -54,7 +60,7 @@ export async function GET(request: NextRequest) {
             user.email?.split("@")[0] ||
             "Cliente";
 
-          const { error: insertError } = await supabase
+          const { error: insertError } = await admin
             .from("clients")
             .insert({
               auth_id: user.id,
