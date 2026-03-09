@@ -3,7 +3,6 @@
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useState, Suspense } from "react";
-import { createClient } from "@/lib/supabase/client";
 import { Mail, Lock, AlertCircle, CheckCircle2 } from "lucide-react";
 import { GoogleButton } from "@/components/ui/google-button";
 
@@ -26,29 +25,28 @@ function LoginForm() {
     }
 
     setLoading(true);
-    const supabase = createClient();
-    const { error: authError } = await supabase.auth.signInWithPassword({
-      email,
-      password,
-    });
 
-    if (authError) {
-      setLoading(false);
-      if (
-        authError.message.includes("Invalid login credentials") ||
-        authError.message.includes("invalid_credentials")
-      ) {
-        setError("E-mail ou senha incorretos. Verifique e tente novamente.");
-      } else if (authError.message.includes("Email not confirmed")) {
-        setError("Confirme seu e-mail antes de fazer login.");
-      } else {
-        setError("Ocorreu um erro. Tente novamente mais tarde.");
+    try {
+      const res = await fetch("/api/auth/login", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email, password }),
+      });
+
+      const data = await res.json();
+
+      if (!res.ok) {
+        setError(data.error || "Ocorreu um erro. Tente novamente mais tarde.");
+        return;
       }
-      return;
-    }
 
-    router.push("/dashboard");
-    router.refresh();
+      router.push("/dashboard");
+      router.refresh();
+    } catch {
+      setError("Ocorreu um erro. Tente novamente mais tarde.");
+    } finally {
+      setLoading(false);
+    }
   }
 
   return (
