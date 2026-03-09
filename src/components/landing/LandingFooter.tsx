@@ -89,7 +89,7 @@ export function LandingFooter() {
             © {new Date().getFullYear()} Bokkai. Todos os direitos reservados.
           </p>
           <p className="inline-flex items-center gap-1 text-sm text-gray-500">
-            Feito com <Heart className="h-3.5 w-3.5 text-red-400 fill-red-400" /> no Brasil
+            Do brasil para os brasileiros. Isso é Bokkai
           </p>
         </div>
       </div>
