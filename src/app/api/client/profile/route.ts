@@ -49,7 +49,7 @@ export async function PUT(request: NextRequest) {
       return NextResponse.json({ error: "Não autorizado." }, { status: 401 });
     }
 
-    const { name, phone, avatar_url } = await request.json();
+    const { name, phone, avatar_url, gender, birth_date } = await request.json();
 
     if (name !== undefined && name.trim().length < 2) {
       return NextResponse.json(
@@ -62,6 +62,8 @@ export async function PUT(request: NextRequest) {
     if (name !== undefined) updates.name = name.trim();
     if (phone !== undefined) updates.phone = phone ?? null;
     if (avatar_url !== undefined) updates.avatar_url = avatar_url ?? null;
+    if (gender !== undefined) updates.gender = gender ?? null;
+    if (birth_date !== undefined) updates.birth_date = birth_date ?? null;
 
     const { data: client, error } = await supabase
       .from("clients")

@@ -23,6 +23,7 @@ import {
   ChevronRight,
   MapPin,
   Phone,
+  UserCheck,
 } from "lucide-react";
 import { FadeIn, ConfirmDialog } from "@/components/ui";
 import { formatCurrency, formatPhone } from "@/lib/utils";
@@ -779,11 +780,114 @@ function HistoryTab({
   );
 }
 
+// ─── Complete Profile Modal ───────────────────────────────────────────────────
+
+function CompleteProfileModal({ client, onCompleted }: { client: Client; onCompleted: (c: Client) => void }) {
+  const [form, setForm] = useState({
+    phone: client.phone ?? "",
+    gender: client.gender ?? "",
+    birth_date: client.birth_date ?? "",
+  });
+  const [saving, setSaving] = useState(false);
+
+  async function handleSave(e: React.FormEvent) {
+    e.preventDefault();
+    if (!form.phone.trim()) { toast.error("Informe seu telefone."); return; }
+    if (!form.gender) { toast.error("Selecione seu gênero."); return; }
+    if (!form.birth_date) { toast.error("Informe sua data de nascimento."); return; }
+    setSaving(true);
+    try {
+      const res = await fetch("/api/client/profile", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          phone: form.phone.trim(),
+          gender: form.gender,
+          birth_date: form.birth_date,
+        }),
+      });
+      const data = await res.json();
+      if (res.ok) {
+        toast.success("Perfil completo!");
+        onCompleted(data.client);
+      } else {
+        toast.error(data.error || "Erro ao salvar.");
+      }
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+      <div className="absolute inset-0 bg-black/50 backdrop-blur-sm" />
+      <div className="relative z-10 w-full max-w-sm rounded-3xl bg-white p-6 shadow-2xl">
+        <div className="flex items-center gap-3 mb-5">
+          <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-secondary/10">
+            <UserCheck className="h-6 w-6 text-secondary" />
+          </div>
+          <div>
+            <h2 className="font-bold text-lg text-gray-900 leading-tight">Complete seu perfil</h2>
+            <p className="text-sm text-gray-400">Precisamos de mais algumas informações</p>
+          </div>
+        </div>
+        <form onSubmit={handleSave} className="space-y-3">
+          <div>
+            <label className="block text-xs font-bold text-gray-500 mb-1.5">Telefone <span className="text-red-500">*</span></label>
+            <input
+              value={form.phone}
+              onChange={(e) => setForm((p) => ({ ...p, phone: e.target.value }))}
+              placeholder="(11) 99999-9999"
+              className="w-full rounded-2xl border border-gray-200 px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-secondary/20 focus:border-secondary"
+            />
+          </div>
+          <div>
+            <label className="block text-xs font-bold text-gray-500 mb-1.5">Gênero <span className="text-red-500">*</span></label>
+            <select
+              value={form.gender}
+              onChange={(e) => setForm((p) => ({ ...p, gender: e.target.value }))}
+              className="w-full rounded-2xl border border-gray-200 px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-secondary/20 focus:border-secondary bg-white"
+            >
+              <option value="">Selecione...</option>
+              <option value="male">Masculino</option>
+              <option value="female">Feminino</option>
+              <option value="other">Outro</option>
+              <option value="prefer_not_to_say">Prefiro não dizer</option>
+            </select>
+          </div>
+          <div>
+            <label className="block text-xs font-bold text-gray-500 mb-1.5">Data de nascimento <span className="text-red-500">*</span></label>
+            <input
+              type="date"
+              value={form.birth_date}
+              onChange={(e) => setForm((p) => ({ ...p, birth_date: e.target.value }))}
+              max={new Date().toISOString().split("T")[0]}
+              className="w-full rounded-2xl border border-gray-200 px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-secondary/20 focus:border-secondary"
+            />
+          </div>
+          <button
+            type="submit"
+            disabled={saving}
+            className="w-full rounded-2xl bg-secondary py-3 text-sm font-bold text-white hover:bg-secondary/90 disabled:opacity-60 transition-colors shadow-sm mt-1"
+          >
+            {saving ? "Salvando..." : "Salvar e continuar"}
+          </button>
+        </form>
+      </div>
+    </div>
+  );
+}
+
 // ─── Profile Tab ──────────────────────────────────────────────────────────────
 
 function ProfileTab({ client, onUpdated }: { client: Client; onUpdated: (c: Client) => void }) {
   const router = useRouter();
-  const [form, setForm] = useState({ name: client.name, phone: client.phone ?? "" });
+  const [form, setForm] = useState({
+    name: client.name,
+    phone: client.phone ?? "",
+    gender: client.gender ?? "",
+    birth_date: client.birth_date ?? "",
+  });
   const [saving, setSaving] = useState(false);
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
   const [deleteConfirmText, setDeleteConfirmText] = useState("");
@@ -794,7 +898,16 @@ function ProfileTab({ client, onUpdated }: { client: Client; onUpdated: (c: Clie
     if (!form.name.trim() || form.name.trim().length < 2) { toast.error("O nome deve ter pelo menos 2 caracteres."); return; }
     setSaving(true);
     try {
-      const res = await fetch("/api/client/profile", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name: form.name.trim(), phone: form.phone || null }) });
+      const res = await fetch("/api/client/profile", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          name: form.name.trim(),
+          phone: form.phone || null,
+          gender: form.gender || null,
+          birth_date: form.birth_date || null,
+        }),
+      });
       const data = await res.json();
       if (res.ok) { toast.success("Dados atualizados!"); onUpdated(data.client); }
       else toast.error(data.error || "Erro ao salvar.");
@@ -833,6 +946,20 @@ function ProfileTab({ client, onUpdated }: { client: Client; onUpdated: (c: Clie
           <div>
             <label className="block text-xs font-bold text-gray-500 mb-1.5">Telefone</label>
             <input name="phone" value={form.phone} onChange={(e) => setForm((p) => ({ ...p, phone: e.target.value }))} placeholder="(11) 99999-9999" className="w-full rounded-2xl border border-gray-200 px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-secondary/20 focus:border-secondary" />
+          </div>
+          <div>
+            <label className="block text-xs font-bold text-gray-500 mb-1.5">Gênero</label>
+            <select value={form.gender} onChange={(e) => setForm((p) => ({ ...p, gender: e.target.value }))} className="w-full rounded-2xl border border-gray-200 px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-secondary/20 focus:border-secondary bg-white">
+              <option value="">Selecione...</option>
+              <option value="male">Masculino</option>
+              <option value="female">Feminino</option>
+              <option value="other">Outro</option>
+              <option value="prefer_not_to_say">Prefiro não dizer</option>
+            </select>
+          </div>
+          <div>
+            <label className="block text-xs font-bold text-gray-500 mb-1.5">Data de nascimento</label>
+            <input type="date" value={form.birth_date} onChange={(e) => setForm((p) => ({ ...p, birth_date: e.target.value }))} max={new Date().toISOString().split("T")[0]} className="w-full rounded-2xl border border-gray-200 px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-secondary/20 focus:border-secondary" />
           </div>
           <div>
             <label className="block text-xs font-bold text-gray-500 mb-1.5">E-mail</label>
@@ -1016,6 +1143,8 @@ function ClientDashboardContent() {
   }
   if (!client) return null;
 
+  const profileIncomplete = !client.phone || !client.gender || !client.birth_date;
+
   const tabs: { id: DashboardTab; label: string; icon: JSX.Element }[] = [
     { id: "upcoming",  label: "Início",     icon: <CalendarCheck className="h-5 w-5" /> },
     { id: "history",   label: "Histórico",  icon: <History className="h-5 w-5" /> },
@@ -1034,6 +1163,11 @@ function ClientDashboardContent() {
 
   return (
     <div className="min-h-screen bg-gray-50 md:flex">
+
+      {/* ── Complete Profile Modal ── */}
+      {profileIncomplete && (
+        <CompleteProfileModal client={client} onCompleted={setClient} />
+      )}
 
       {/* ── Desktop Sidebar ── */}
       <aside className="hidden md:flex md:flex-col md:w-64 lg:w-72 md:min-h-screen md:bg-white md:border-r md:border-gray-100 md:shadow-sm md:sticky md:top-0 md:h-screen md:shrink-0">

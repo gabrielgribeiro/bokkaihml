@@ -52,6 +52,8 @@ export interface Client {
   email: string;
   name: string;
   phone?: string;
+  gender?: string;
+  birth_date?: string;
   auth_id?: string;
   avatar_url?: string;
   created_at: string;
