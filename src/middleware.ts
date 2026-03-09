@@ -153,6 +153,23 @@ export async function middleware(request: NextRequest) {
   // For authenticated dashboard users, check onboarding status (reuse isProfessional)
   if (isDashboardRoute && user && isProfessional !== null) {
     if (!isProfessional && !isOnboardingRoute) {
+      // Check if the user is a client — if so, redirect to client dashboard
+      // instead of sending them to the professional onboarding flow
+      if (supabase) {
+        const { data: clientRecord, error: clientError } = await supabase
+          .from("clients")
+          .select("id")
+          .eq("auth_id", user.id)
+          .maybeSingle();
+
+        if (clientError) {
+          console.error("[middleware] failed to look up client record:", clientError.message);
+        } else if (clientRecord) {
+          const clientDashUrl = new URL("/client/dashboard", request.url);
+          return NextResponse.redirect(clientDashUrl);
+        }
+      }
+
       const onboardingUrl = new URL("/dashboard/onboarding", request.url);
       return NextResponse.redirect(onboardingUrl);
     }
