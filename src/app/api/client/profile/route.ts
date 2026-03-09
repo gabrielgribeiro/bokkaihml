@@ -22,11 +22,26 @@ export async function GET() {
       return NextResponse.json({ error: error.message }, { status: 500 });
     }
 
+    // Auto-create client record for OAuth users (e.g. Google) whose callback
+    // may have completed auth but missed the INSERT step.
     if (!client) {
-      return NextResponse.json(
-        { error: "Perfil de cliente não encontrado." },
-        { status: 404 }
-      );
+      const name =
+        user.user_metadata?.full_name ||
+        user.user_metadata?.name ||
+        user.email?.split("@")[0] ||
+        "Cliente";
+
+      const { data: newClient, error: insertError } = await supabase
+        .from("clients")
+        .insert({ auth_id: user.id, name, email: user.email })
+        .select()
+        .single();
+
+      if (insertError) {
+        return NextResponse.json({ error: insertError.message }, { status: 500 });
+      }
+
+      return NextResponse.json({ client: newClient });
     }
 
     return NextResponse.json({ client });
