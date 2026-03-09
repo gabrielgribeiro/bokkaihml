@@ -132,7 +132,6 @@ export async function PUT(request: NextRequest) {
 
     const {
       logo_url,
-      banner_url,
       about,
       theme_color,
       instagram,
@@ -143,7 +142,6 @@ export async function PUT(request: NextRequest) {
 
     const updateData: Record<string, unknown> = {
       logo_url: logo_url ?? null,
-      banner_url: banner_url ?? null,
       about: about || null,
       theme_color: theme_color || "#1E3A5F",
       instagram: instagram || null,

@@ -18,7 +18,6 @@ interface AppointmentReminderProps {
   professionalName: string;
   businessName: string;
   location?: string | null;
-  professionalPhone?: string | null;
   clientDashboardUrl: string;
 }
 
@@ -30,13 +29,8 @@ export default function AppointmentReminder({
   professionalName,
   businessName,
   location,
-  professionalPhone,
   clientDashboardUrl,
 }: AppointmentReminderProps) {
-  const whatsappUrl = professionalPhone
-    ? `https://wa.me/55${professionalPhone.replace(/\D/g, "")}?text=${encodeURIComponent(`Olá ${businessName}, tenho um agendamento amanhã!`)}`
-    : null;
-
   return (
     <Html lang="pt-BR">
       <Head />
@@ -96,15 +90,13 @@ export default function AppointmentReminder({
                     </Button>
                   </td>
                 </tr>
-                {whatsappUrl && (
-                  <tr>
-                    <td align="center" style={{ padding: "8px 0 0" }}>
-                      <Button href={whatsappUrl} style={whatsappButtonStyle}>
-                        💬 Contato via WhatsApp
-                      </Button>
-                    </td>
-                  </tr>
-                )}
+                <tr>
+                  <td align="center" style={{ padding: "8px 0 0" }}>
+                    <Text style={emailNoteStyle}>
+                      Em caso de dúvidas, responda este e-mail.
+                    </Text>
+                  </td>
+                </tr>
               </tbody>
             </table>
           </Section>
@@ -205,14 +197,10 @@ const primaryButtonStyle: React.CSSProperties = {
   display: "inline-block",
 };
 
-const whatsappButtonStyle: React.CSSProperties = {
-  backgroundColor: "#25D366",
-  color: "#ffffff",
-  fontSize: "14px",
-  fontWeight: "600",
-  padding: "12px 28px",
-  textDecoration: "none",
-  display: "inline-block",
+const emailNoteStyle: React.CSSProperties = {
+  color: "#9CA3AF",
+  fontSize: "12px",
+  margin: "0",
 };
 
 const footerStyle: React.CSSProperties = {

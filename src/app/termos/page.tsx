@@ -68,7 +68,7 @@ export default function TermosPage() {
               <ul className="mt-3 space-y-1.5 text-gray-700 list-disc pl-6">
                 <li>Página profissional personalizada com link compartilhável</li>
                 <li>Sistema de agendamento online disponível 24 horas por dia</li>
-                <li>Notificações e lembretes automáticos via WhatsApp</li>
+                <li>Notificações e lembretes automáticos via e-mail</li>
                 <li>Sistema de avaliações com estrelas e fotos</li>
                 <li>Gestão de equipe e múltiplos profissionais</li>
                 <li>Dashboard com métricas e relatórios</li>

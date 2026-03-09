@@ -50,13 +50,14 @@ export async function PATCH(
     const { data: appointment, error: fetchError } = await supabase
       .from("appointments")
       .select(
-        "id, status, date, start_time, end_time, service_id, client_id, professional_id, services(id, name, duration_minutes, price_cents), clients(id, name, email, phone), professionals(id, name, business_name, slug, email, address, slot_interval_minutes)"
+        "id, status, date, start_time, end_time, service_id, client_id, professional_id, services!service_id(id, name, duration_minutes, price_cents), clients!client_id(id, name, email, phone), professionals!professional_id(id, name, business_name, slug, email, address, slot_interval_minutes)"
       )
       .eq("id", id)
-      .eq("professional_id", user.id)
+      .or(`professional_id.eq.${user.id},store_id.eq.${user.id}`)
       .single();
 
     if (fetchError || !appointment) {
+      console.error("[reschedule] fetchError:", fetchError?.message, "| appointment:", appointment);
       return NextResponse.json(
         { error: "Agendamento não encontrado." },
         { status: 404 }
@@ -106,20 +107,20 @@ export async function PATCH(
       supabase
         .from("availability")
         .select("*")
-        .eq("professional_id", user.id)
+        .eq("professional_id", appointment.professional_id)
         .eq("day_of_week", dayOfWeek)
         .maybeSingle(),
       supabase
         .from("appointments")
         .select("start_time, end_time")
-        .eq("professional_id", user.id)
+        .eq("professional_id", appointment.professional_id)
         .eq("date", newDate)
         .neq("status", "cancelled")
         .neq("id", id), // exclude current appointment
       supabase
         .from("blocked_dates")
         .select("date")
-        .eq("professional_id", user.id),
+        .eq("professional_id", appointment.professional_id),
     ]);
 
     const slots = calculateSlots({
@@ -160,8 +161,9 @@ export async function PATCH(
       .single();
 
     if (updateError) {
+      console.error("[reschedule] updateError:", updateError.message);
       return NextResponse.json(
-        { error: updateError.message },
+        { error: "Erro interno do servidor." },
         { status: 500 }
       );
     }

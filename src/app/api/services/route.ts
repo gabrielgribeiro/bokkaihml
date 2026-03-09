@@ -20,7 +20,8 @@ export async function GET() {
       .order("created_at", { ascending: true });
 
     if (error) {
-      return NextResponse.json({ error: error.message }, { status: 500 });
+      console.error("[services GET] error:", error.message);
+      return NextResponse.json({ error: "Erro interno do servidor." }, { status: 500 });
     }
 
     return NextResponse.json({ services: data });
@@ -43,7 +44,7 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "Não autorizado." }, { status: 401 });
     }
 
-    const { name, duration_minutes, price_cents, sort_order, image_url, photos, description, category } =
+    const { name, duration_minutes, price_cents, sort_order, image_url, photos, description, category, show_price } =
       await request.json();
 
     if (!name || duration_minutes == null) {
@@ -73,12 +74,14 @@ export async function POST(request: NextRequest) {
         photos: photos || null,
         description: description || null,
         category: category || "geral",
+        show_price: show_price !== false,
       })
       .select()
       .single();
 
     if (error) {
-      return NextResponse.json({ error: error.message }, { status: 500 });
+      console.error("[services POST] error:", error.message);
+      return NextResponse.json({ error: "Erro interno do servidor." }, { status: 500 });
     }
 
     return NextResponse.json({ service: data }, { status: 201 });

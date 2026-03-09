@@ -1,3 +1,4 @@
+import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 import { NextRequest, NextResponse } from "next/server";
 
@@ -27,38 +28,48 @@ export async function POST(request: NextRequest) {
     }
 
     const supabase = await createClient();
+    const adminClient = createAdminClient();
 
-    // Create user in Supabase Auth
-    const { data: authData, error: authError } = await supabase.auth.signUp({
+    // Create user via admin to auto-confirm email and avoid email verification loop
+    const { data: adminAuthData, error: adminAuthError } = await adminClient.auth.admin.createUser({
       email,
       password,
-      options: {
-        data: { name, role: "client" },
-      },
+      email_confirm: true,
+      user_metadata: { name, role: "client" },
     });
 
-    if (authError) {
+    if (adminAuthError) {
       if (
-        authError.message.includes("already registered") ||
-        authError.message.includes("User already registered")
+        adminAuthError.message.includes("already registered") ||
+        adminAuthError.message.includes("already been registered") ||
+        adminAuthError.message.includes("User already registered") ||
+        (adminAuthError as { code?: string }).code === "email_exists"
       ) {
         return NextResponse.json(
           { error: "Este e-mail já está cadastrado. Faça login." },
           { status: 400 }
         );
       }
-      return NextResponse.json({ error: authError.message }, { status: 400 });
+      console.error("[register] adminAuthError:", adminAuthError);
+      return NextResponse.json({ error: adminAuthError.message }, { status: 400 });
     }
 
-    if (!authData.user) {
+    if (!adminAuthData.user) {
+      console.error("[register] adminAuthData.user is null after createUser");
       return NextResponse.json(
         { error: "Erro ao criar usuário." },
         { status: 500 }
       );
     }
 
-    // Upsert client record (link auth_id if client already exists by email)
-    const { data: client, error: clientError } = await supabase
+    // Sign in immediately to establish a session cookie in the response
+    const { error: signInError } = await supabase.auth.signInWithPassword({ email, password });
+    if (signInError) {
+      console.error("[register] signInError (non-fatal):", signInError);
+    }
+
+    // Upsert client record using admin client to bypass RLS on server-side insert
+    const { data: client, error: clientError } = await adminClient
       .from("clients")
       .upsert(
         {
@@ -67,7 +78,7 @@ export async function POST(request: NextRequest) {
           phone: phone ?? null,
           gender: gender ?? null,
           birth_date: birth_date ?? null,
-          auth_id: authData.user.id,
+          auth_id: adminAuthData.user.id,
         },
         { onConflict: "email" }
       )
@@ -75,14 +86,19 @@ export async function POST(request: NextRequest) {
       .single();
 
     if (clientError || !client) {
+      console.error("[register] clientError:", clientError);
       return NextResponse.json(
         { error: "Erro ao registrar cliente." },
         { status: 500 }
       );
     }
 
-    return NextResponse.json({ user: authData.user, client }, { status: 201 });
-  } catch {
+    return NextResponse.json({
+      user: { id: adminAuthData.user.id, email: adminAuthData.user.email },
+      client,
+    }, { status: 201 });
+  } catch (err) {
+    console.error("[register] unexpected error:", err);
     return NextResponse.json(
       { error: "Erro interno do servidor." },
       { status: 500 }

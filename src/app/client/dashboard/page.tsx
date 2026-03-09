@@ -11,19 +11,21 @@ import {
   History,
   User,
   Zap,
-  MessageCircle,
   X,
   Clock,
-  ChevronRight,
-  Phone,
-  Mail,
   Trash2,
   Star,
   Upload,
   ImagePlus,
+  Building2,
+  RefreshCw,
+  CalendarCheck,
+  ChevronRight,
+  MapPin,
+  Phone,
 } from "lucide-react";
 import { FadeIn, ConfirmDialog } from "@/components/ui";
-import { formatCurrency } from "@/lib/utils";
+import { formatCurrency, formatPhone } from "@/lib/utils";
 import type { Client, Appointment, Review } from "@/types";
 
 // ─── Types ────────────────────────────────────────────────────────────────────
@@ -44,7 +46,7 @@ interface AppointmentWithDetails {
     price_cents: number;
     duration_minutes: number;
   } | null;
-  professionals: {
+  store: {
     id: string;
     name: string;
     business_name: string;
@@ -52,6 +54,8 @@ interface AppointmentWithDetails {
     phone?: string;
     address?: string;
   } | null;
+  /** @deprecated kept for compatibility – use `store` instead */
+  professionals?: AppointmentWithDetails["store"];
 }
 
 type DashboardTab = "upcoming" | "history" | "reviews" | "recent" | "profile";
@@ -64,34 +68,52 @@ function formatDatePT(dateStr: string): string {
   const [y, m, d] = dateStr.split("-").map(Number);
   return new Intl.DateTimeFormat("pt-BR", {
     day: "2-digit",
-    month: "long",
+    month: "short",
     year: "numeric",
     timeZone: "UTC",
   }).format(new Date(Date.UTC(y, m - 1, d)));
 }
 
+function formatDateShort(dateStr: string): string {
+  const [y, m, d] = dateStr.split("-").map(Number);
+  return new Intl.DateTimeFormat("pt-BR", {
+    day: "2-digit",
+    month: "short",
+    timeZone: "UTC",
+  }).format(new Date(Date.UTC(y, m - 1, d)));
+}
+
+function getInitials(name: string): string {
+  return name.split(" ").slice(0, 2).map((n) => n.charAt(0).toUpperCase()).join("");
+}
+
+function todayISO(): string {
+  return new Date().toLocaleDateString("en-CA", { timeZone: "America/Sao_Paulo" });
+}
+
+// ─── Status Badge ─────────────────────────────────────────────────────────────
+
 function StatusBadge({ status }: { status: AppointmentWithDetails["status"] }) {
-  const config = {
-    confirmed: { label: "Confirmado", className: "bg-green-100 text-green-700" },
-    completed: { label: "Concluído", className: "bg-blue-100 text-blue-700" },
-    cancelled: { label: "Cancelado", className: "bg-red-100 text-red-700" },
+  const config: Record<string, { label: string; cls: string }> = {
+    pending:   { label: "Aguardando", cls: "bg-yellow-100 text-yellow-700" },
+    confirmed: { label: "Confirmado", cls: "bg-emerald-100 text-emerald-700" },
+    completed: { label: "Concluído", cls: "bg-blue-100 text-blue-700" },
+    cancelled: { label: "Cancelado", cls: "bg-red-100 text-red-500" },
   };
-  const { label, className } = config[status];
+  const c = config[status] ?? { label: status, cls: "bg-gray-100 text-gray-500" };
   return (
-    <span className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium ${className}`}>
-      {label}
+    <span className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-[11px] font-bold ${c.cls}`}>
+      {c.label}
     </span>
   );
 }
-
-// ─── Components ───────────────────────────────────────────────────────────────
 
 // ─── Star Picker ──────────────────────────────────────────────────────────────
 
 function StarPicker({ value, onChange }: { value: number; onChange: (v: number) => void }) {
   const [hovered, setHovered] = useState(0);
   return (
-    <div className="flex items-center gap-1">
+    <div className="flex items-center gap-2">
       {[1, 2, 3, 4, 5].map((s) => (
         <button
           key={s}
@@ -102,12 +124,8 @@ function StarPicker({ value, onChange }: { value: number; onChange: (v: number) 
           className="transition-transform hover:scale-110 active:scale-95"
         >
           <Star
-            size={32}
-            className={
-              s <= (hovered || value)
-                ? "text-amber-400 fill-amber-400"
-                : "text-gray-300"
-            }
+            size={36}
+            className={s <= (hovered || value) ? "text-amber-400 fill-amber-400" : "text-gray-200 fill-gray-200"}
           />
         </button>
       ))}
@@ -124,7 +142,7 @@ function StarDisplay({ rating, size = 14 }: { rating: number; size?: number }) {
         <Star
           key={s}
           size={size}
-          className={s <= rating ? "text-amber-400 fill-amber-400" : "text-gray-300"}
+          className={s <= rating ? "text-amber-400 fill-amber-400" : "text-gray-200 fill-gray-200"}
         />
       ))}
     </div>
@@ -148,20 +166,15 @@ function ReviewModal({
   const [photoPreviews, setPhotoPreviews] = useState<string[]>([]);
   const [submitting, setSubmitting] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const LABELS = ["", "Péssimo", "Ruim", "Regular", "Bom", "Excelente!"];
 
   function handleFileChange(e: React.ChangeEvent<HTMLInputElement>) {
     const files = Array.from(e.target.files ?? []);
     const remaining = 3 - photos.length;
     const toAdd = files.slice(0, remaining);
-    if (toAdd.length < files.length) {
-      toast.error("Máximo de 3 fotos permitidas.");
-    }
+    if (toAdd.length < files.length) toast.error("Máximo de 3 fotos permitidas.");
     setPhotos((prev) => [...prev, ...toAdd]);
-    setPhotoPreviews((prev) => [
-      ...prev,
-      ...toAdd.map((f) => URL.createObjectURL(f)),
-    ]);
-    // Reset input so same file can be selected again
+    setPhotoPreviews((prev) => [...prev, ...toAdd.map((f) => URL.createObjectURL(f))]);
     if (e.target) e.target.value = "";
   }
 
@@ -173,28 +186,18 @@ function ReviewModal({
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
-    if (rating === 0) {
-      toast.error("Selecione uma avaliação de 1 a 5 estrelas.");
-      return;
-    }
+    if (rating === 0) { toast.error("Selecione uma avaliação de 1 a 5 estrelas."); return; }
     setSubmitting(true);
     try {
       let uploadedUrls: string[] = [];
       if (photos.length > 0) {
         const formData = new FormData();
         photos.forEach((f) => formData.append("files", f));
-        const uploadRes = await fetch("/api/reviews/upload", {
-          method: "POST",
-          body: formData,
-        });
+        const uploadRes = await fetch("/api/reviews/upload", { method: "POST", body: formData });
         const uploadData = await uploadRes.json();
-        if (!uploadRes.ok) {
-          toast.error(uploadData.error ?? "Erro ao enviar fotos.");
-          return;
-        }
+        if (!uploadRes.ok) { toast.error(uploadData.error ?? "Erro ao enviar fotos."); return; }
         uploadedUrls = uploadData.urls ?? [];
       }
-
       const res = await fetch("/api/reviews", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -206,11 +209,8 @@ function ReviewModal({
         }),
       });
       const data = await res.json();
-      if (!res.ok) {
-        toast.error(data.error ?? "Erro ao enviar avaliação.");
-        return;
-      }
-      toast.success("Avaliação enviada! Obrigado pelo feedback 🌟");
+      if (!res.ok) { toast.error(data.error ?? "Erro ao enviar avaliação."); return; }
+      toast.success("Avaliação enviada! Obrigado 🌟");
       onSubmitted(data.review);
       onClose();
     } finally {
@@ -219,118 +219,89 @@ function ReviewModal({
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center">
+    <div className="fixed inset-0 z-50 flex items-end justify-center">
       <div className="absolute inset-0 bg-black/50 backdrop-blur-sm" onClick={onClose} />
-      <div className="relative z-10 w-full sm:max-w-lg mx-auto rounded-t-2xl sm:rounded-2xl bg-white p-5 shadow-2xl max-h-[90vh] overflow-y-auto">
-        <div className="flex items-center justify-between mb-4">
-          <h2 className="font-heading text-lg font-semibold text-foreground">
-            Avaliar serviço
-          </h2>
-          <button
-            onClick={onClose}
-            className="flex h-8 w-8 items-center justify-center rounded-lg text-gray-400 hover:bg-gray-100 hover:text-gray-600 transition-colors"
-          >
-            <X className="h-4 w-4" />
-          </button>
+      <div className="relative z-10 w-full max-w-lg rounded-t-3xl bg-white shadow-2xl max-h-[92vh] overflow-y-auto">
+        <div className="flex justify-center pt-3">
+          <div className="h-1 w-12 rounded-full bg-gray-200" />
         </div>
-
-        {/* Service info */}
-        <div className="rounded-xl bg-gray-50 px-3 py-2.5 mb-4">
-          <p className="text-sm font-medium text-foreground">
-            {appointment.services?.name ?? "Serviço"}
-          </p>
-          <p className="text-xs text-gray-500">
-            {appointment.professionals?.business_name} · {formatDatePT(appointment.date)}
-          </p>
-        </div>
-
-        <form onSubmit={handleSubmit} className="space-y-4">
-          {/* Star rating */}
-          <div className="space-y-1.5">
-            <p className="text-sm font-medium text-foreground">Sua nota *</p>
-            <StarPicker value={rating} onChange={setRating} />
-            {rating > 0 && (
-              <p className="text-xs text-gray-400">
-                {["", "Ruim", "Regular", "Bom", "Muito bom", "Excelente!"][rating]}
-              </p>
-            )}
-          </div>
-
-          {/* Comment */}
-          <div className="space-y-1.5">
-            <label className="text-sm font-medium text-foreground">
-              Comentário <span className="text-gray-400 font-normal">(opcional)</span>
-            </label>
-            <textarea
-              value={comment}
-              onChange={(e) => setComment(e.target.value.slice(0, MAX_REVIEW_COMMENT_LENGTH))}
-              placeholder="Conte como foi sua experiência..."
-              rows={3}
-              className="w-full rounded-xl border border-gray-300 px-3 py-2 text-sm text-foreground placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-secondary/30 focus:border-secondary resize-none"
-            />
-            <p className="text-right text-xs text-gray-400">{comment.length}/{MAX_REVIEW_COMMENT_LENGTH}</p>
-          </div>
-
-          {/* Photo upload */}
-          <div className="space-y-1.5">
-            <p className="text-sm font-medium text-foreground">
-              Fotos do resultado <span className="text-gray-400 font-normal">(opcional, máx. 3)</span>
-            </p>
-            <div className="flex flex-wrap gap-2">
-              {photoPreviews.map((url, i) => (
-                <div key={i} className="relative h-20 w-20 rounded-xl overflow-hidden border border-gray-200">
-                  <img src={url} alt={`Preview ${i + 1}`} className="h-full w-full object-cover" />
-                  <button
-                    type="button"
-                    onClick={() => removePhoto(i)}
-                    className="absolute top-1 right-1 flex h-5 w-5 items-center justify-center rounded-full bg-black/60 text-white"
-                  >
-                    <X size={10} />
-                  </button>
-                </div>
-              ))}
-              {photos.length < 3 && (
-                <button
-                  type="button"
-                  onClick={() => fileInputRef.current?.click()}
-                  className="flex h-20 w-20 flex-col items-center justify-center gap-1 rounded-xl border-2 border-dashed border-gray-300 text-gray-400 hover:border-secondary hover:text-secondary transition-colors"
-                >
-                  <ImagePlus size={20} />
-                  <span className="text-[10px]">Adicionar</span>
-                </button>
-              )}
+        <div className="px-5 pt-4 pb-8">
+          <div className="flex items-start justify-between mb-5">
+            <div>
+              <h2 className="text-xl font-bold text-gray-900">Avaliar serviço</h2>
+              <p className="text-sm text-gray-400 mt-0.5">{appointment.store?.business_name}</p>
             </div>
-            <input
-              ref={fileInputRef}
-              type="file"
-              accept="image/jpeg,image/png,image/webp"
-              multiple
-              className="hidden"
-              onChange={handleFileChange}
-            />
+            <button onClick={onClose} className="h-8 w-8 flex items-center justify-center rounded-full bg-gray-100 text-gray-500 hover:bg-gray-200 transition-colors">
+              <X className="h-4 w-4" />
+            </button>
           </div>
 
-          <button
-            type="submit"
-            disabled={submitting || rating === 0}
-            className="flex w-full items-center justify-center gap-2 rounded-xl bg-secondary px-4 py-3 text-sm font-semibold text-white hover:bg-secondary/90 disabled:opacity-60 transition-all active:scale-[0.98]"
-          >
-            {submitting ? (
-              <>
-                <svg className="h-4 w-4 animate-spin" viewBox="0 0 24 24" fill="none">
-                  <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
-                  <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
-                </svg>
-                Enviando...
-              </>
-            ) : (
-              <>
-                <Upload className="h-4 w-4" />
-                Enviar avaliação
-              </>
-            )}
-          </button>
-        </form>
+          <div className="flex items-center gap-3 rounded-2xl bg-orange-50 border border-orange-100 px-4 py-3 mb-6">
+            <CalendarCheck className="h-4 w-4 text-secondary shrink-0" />
+            <div>
+              <p className="text-sm font-semibold text-gray-800">{appointment.services?.name ?? "Serviço"}</p>
+              <p className="text-xs text-gray-500">{formatDatePT(appointment.date)} · {appointment.start_time.slice(0, 5)}</p>
+            </div>
+          </div>
+
+          <form onSubmit={handleSubmit} className="space-y-6">
+            <div>
+              <p className="text-sm font-semibold text-gray-700 mb-3">Sua avaliação *</p>
+              <div className="flex justify-center">
+                <StarPicker value={rating} onChange={setRating} />
+              </div>
+              <p className="text-center text-sm font-semibold text-secondary mt-2 min-h-[1.25rem]">
+                {rating > 0 ? LABELS[rating] : ""}
+              </p>
+            </div>
+
+            <div>
+              <label className="text-sm font-semibold text-gray-700 mb-2 block">
+                Comentário <span className="font-normal text-gray-400">(opcional)</span>
+              </label>
+              <textarea
+                value={comment}
+                onChange={(e) => setComment(e.target.value.slice(0, MAX_REVIEW_COMMENT_LENGTH))}
+                placeholder="Como foi sua experiência?"
+                rows={3}
+                className="w-full rounded-2xl border border-gray-200 px-4 py-3 text-sm placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-secondary/20 focus:border-secondary resize-none"
+              />
+              <p className="text-right text-xs text-gray-400 mt-1">{comment.length}/{MAX_REVIEW_COMMENT_LENGTH}</p>
+            </div>
+
+            <div>
+              <p className="text-sm font-semibold text-gray-700 mb-2">
+                Fotos <span className="font-normal text-gray-400">(opcional, máx. 3)</span>
+              </p>
+              <div className="flex gap-2 flex-wrap">
+                {photoPreviews.map((url, i) => (
+                  <div key={i} className="relative h-20 w-20 rounded-2xl overflow-hidden border border-gray-200">
+                    <img src={url} alt="" className="h-full w-full object-cover" />
+                    <button type="button" onClick={() => removePhoto(i)} className="absolute top-1 right-1 h-5 w-5 flex items-center justify-center rounded-full bg-black/60 text-white">
+                      <X size={10} />
+                    </button>
+                  </div>
+                ))}
+                {photos.length < 3 && (
+                  <button type="button" onClick={() => fileInputRef.current?.click()} className="h-20 w-20 flex flex-col items-center justify-center gap-1 rounded-2xl border-2 border-dashed border-gray-200 text-gray-400 hover:border-secondary hover:text-secondary transition-colors">
+                    <ImagePlus size={18} />
+                    <span className="text-[10px]">Foto</span>
+                  </button>
+                )}
+              </div>
+              <input ref={fileInputRef} type="file" accept="image/*" multiple className="hidden" onChange={handleFileChange} />
+            </div>
+
+            <button
+              type="submit"
+              disabled={submitting || rating === 0}
+              className="w-full flex items-center justify-center gap-2 rounded-2xl bg-secondary py-4 text-sm font-bold text-white hover:bg-secondary/90 disabled:opacity-50 transition-all active:scale-[0.98] shadow-md shadow-secondary/20"
+            >
+              {submitting ? <svg className="h-4 w-4 animate-spin" viewBox="0 0 24 24" fill="none"><circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" /><path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" /></svg> : <Upload className="h-4 w-4" />}
+              {submitting ? "Enviando..." : "Enviar avaliação"}
+            </button>
+          </form>
+        </div>
       </div>
     </div>
   );
@@ -341,50 +312,39 @@ function ReviewModal({
 function ReviewDisplay({ review }: { review: Review }) {
   const [lightboxPhoto, setLightboxPhoto] = useState<string | null>(null);
   return (
-    <div className="rounded-xl bg-amber-50 border border-amber-100 p-3 space-y-2">
+    <div className="rounded-2xl bg-amber-50 border border-amber-100 p-3 space-y-2">
       <div className="flex items-center gap-2">
         <StarDisplay rating={review.rating} />
         <span className="text-xs text-gray-400">
           {new Intl.DateTimeFormat("pt-BR", { day: "2-digit", month: "short", year: "numeric" }).format(new Date(review.created_at))}
         </span>
       </div>
-      {review.comment && (
-        <p className="text-sm text-gray-600">{review.comment}</p>
-      )}
+      {review.comment && <p className="text-sm text-gray-600">{review.comment}</p>}
       {review.photos && review.photos.length > 0 && (
         <div className="flex gap-1.5 flex-wrap">
           {review.photos.map((url, i) => (
-            <button
-              key={i}
-              onClick={() => setLightboxPhoto(url)}
-              className="h-14 w-14 rounded-lg overflow-hidden border border-amber-200 hover:opacity-90 transition-opacity"
-            >
-              <img src={url} alt={`Foto ${i + 1}`} className="h-full w-full object-cover" />
+            <button key={i} onClick={() => setLightboxPhoto(url)} className="h-14 w-14 rounded-xl overflow-hidden border border-amber-200">
+              <img src={url} alt="" className="h-full w-full object-cover" />
             </button>
           ))}
         </div>
       )}
       {review.reply && (
-        <div className="rounded-lg bg-white border border-amber-100 p-2.5">
-          <p className="text-xs font-semibold text-secondary mb-1">Resposta do profissional</p>
+        <div className="rounded-xl bg-white border border-amber-100 p-2.5">
+          <p className="text-xs font-bold text-secondary mb-1">Resposta do profissional</p>
           <p className="text-sm text-gray-600">{review.reply}</p>
         </div>
       )}
       {lightboxPhoto && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/80"
-          onClick={() => setLightboxPhoto(null)}
-        >
-          <img
-            src={lightboxPhoto}
-            alt="Foto da avaliação"
-            className="max-h-[90vh] max-w-[90vw] rounded-xl object-contain"
-          />
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80" onClick={() => setLightboxPhoto(null)}>
+          <img src={lightboxPhoto} alt="" className="max-h-[90vh] max-w-[90vw] rounded-2xl object-contain" />
         </div>
       )}
     </div>
   );
 }
+
+// ─── Appointment Card ─────────────────────────────────────────────────────────
 
 function AppointmentCard({
   appointment,
@@ -394,188 +354,296 @@ function AppointmentCard({
   onOpenReview,
 }: {
   appointment: AppointmentWithDetails;
-  onCancel: (id: string) => void;
-  showCancelButton: boolean;
+  onCancel?: (id: string) => void;
+  showCancelButton?: boolean;
   review?: Review | null;
-  onOpenReview?: (appointment: AppointmentWithDetails) => void;
+  onOpenReview?: (a: AppointmentWithDetails) => void;
 }) {
-  const professional = appointment.professionals;
+  const professional = appointment.store;
   const service = appointment.services;
+  const today = todayISO();
+  const isPast = appointment.date < today;
 
-  const whatsappUrl =
-    professional?.phone
-      ? `https://wa.me/${professional.phone.replace(/\D/g, "")}?text=${encodeURIComponent(
-          `Olá! Gostaria de falar sobre meu agendamento em ${formatDatePT(appointment.date)} às ${appointment.start_time.slice(0, 5)}.`
-        )}`
-      : null;
+  const topBarGradient: Record<string, string> = {
+    pending:   "from-yellow-300 to-amber-300",
+    confirmed: isPast ? "from-amber-400 to-orange-400" : "from-emerald-400 to-teal-400",
+    completed: "from-blue-400 to-indigo-500",
+    cancelled: "from-gray-300 to-gray-400",
+  };
+  const gradient = topBarGradient[appointment.status] ?? "from-gray-300 to-gray-400";
 
   return (
-    <div className="rounded-2xl border border-gray-100 bg-white p-6 shadow-sm space-y-3">
-      <div className="flex items-start justify-between gap-2">
-        <div>
-          <p className="font-semibold text-foreground text-sm">
-            {professional?.business_name ?? "Negócio"}
-          </p>
-          <p className="text-xs text-gray-500">{professional?.name}</p>
+    <div className="rounded-3xl bg-white shadow-sm border border-gray-100 overflow-hidden hover:shadow-md hover:border-gray-200 transition-all duration-200">
+      <div className={`h-1.5 bg-gradient-to-r ${gradient}`} />
+      <div className="p-5">
+        <div className="flex items-start gap-3">
+          <div className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl font-bold text-base bg-gradient-to-br ${gradient} text-white shadow-sm`}>
+            {professional?.business_name ? getInitials(professional.business_name) : "?"}
+          </div>
+          <div className="flex-1 min-w-0">
+            <p className="font-bold text-gray-900 text-base leading-tight truncate">
+              {professional?.business_name ?? "Negócio"}
+            </p>
+            {service && <p className="text-sm text-gray-500 mt-0.5 truncate">{service.name}</p>}
+          </div>
+          <StatusBadge status={appointment.status} />
         </div>
-        <StatusBadge status={appointment.status} />
-      </div>
 
-      <div className="space-y-1.5 text-sm">
-        <div className="flex items-center gap-2 text-gray-600">
-          <Calendar className="h-4 w-4 shrink-0 text-secondary" />
-          <span>{formatDatePT(appointment.date)}</span>
-        </div>
-        <div className="flex items-center gap-2 text-gray-600">
-          <Clock className="h-4 w-4 shrink-0 text-secondary" />
-          <span>
-            {appointment.start_time.slice(0, 5)} –{" "}
-            {appointment.end_time.slice(0, 5)}
-          </span>
-        </div>
-        {service && (
-          <div className="flex items-center justify-between">
-            <span className="text-gray-600">{service.name}</span>
-            <span className="font-semibold text-secondary">
+        <div className="mt-4 flex flex-wrap items-center gap-3 text-sm text-gray-500">
+          <div className="flex items-center gap-1.5">
+            <Calendar className="h-3.5 w-3.5 text-secondary" />
+            <span className="font-semibold text-gray-700">{formatDateShort(appointment.date)}</span>
+          </div>
+          <div className="flex items-center gap-1.5">
+            <Clock className="h-3.5 w-3.5 text-secondary" />
+            <span>{appointment.start_time.slice(0, 5)}</span>
+          </div>
+          {service?.price_cents != null && (
+            <span className="ml-auto font-bold text-secondary text-base">
               {formatCurrency(service.price_cents)}
             </span>
+          )}
+        </div>
+
+        {(professional?.address || professional?.phone) && (
+          <div className="mt-2.5 flex flex-wrap gap-2">
+            {professional.address && (
+              <a
+                href={`https://maps.google.com/?q=${encodeURIComponent(professional.address)}`}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="flex items-center gap-1.5 rounded-xl bg-gray-50 border border-gray-100 px-2.5 py-1.5 text-xs text-gray-500 hover:bg-blue-50 hover:text-blue-600 hover:border-blue-200 transition-colors max-w-[200px]"
+              >
+                <MapPin className="h-3 w-3 shrink-0" />
+                <span className="truncate">{professional.address}</span>
+              </a>
+            )}
+            {professional.phone && (
+              <a
+                href={`tel:${professional.phone}`}
+                className="flex items-center gap-1.5 rounded-xl bg-gray-50 border border-gray-100 px-2.5 py-1.5 text-xs text-gray-500 hover:bg-emerald-50 hover:text-emerald-600 hover:border-emerald-200 transition-colors"
+              >
+                <Phone className="h-3 w-3 shrink-0" />
+                <span>{formatPhone(professional.phone)}</span>
+              </a>
+            )}
+          </div>
+        )}
+
+        {appointment.status === "confirmed" && (
+          <div className="mt-4 flex gap-2">
+            {professional?.phone && (
+              <a
+                href={`tel:${professional.phone}`}
+                className="flex items-center justify-center gap-1.5 rounded-2xl bg-emerald-50 border border-emerald-100 py-2.5 px-3 text-xs font-bold text-emerald-600 hover:bg-emerald-100 transition-colors"
+              >
+                <Phone className="h-3.5 w-3.5" />
+                Ligar
+              </a>
+            )}
+            {professional?.slug && (
+              <Link
+                href={`/${professional.slug}`}
+                className="flex flex-1 items-center justify-center gap-1.5 rounded-2xl border border-gray-200 py-2.5 text-xs font-bold text-gray-700 hover:bg-gray-50 transition-colors"
+              >
+                <RefreshCw className="h-3.5 w-3.5" />
+                Reagendar
+              </Link>
+            )}
+            {showCancelButton && onCancel && (
+              <button
+                onClick={() => onCancel(appointment.id)}
+                className="flex flex-1 items-center justify-center gap-1.5 rounded-2xl border border-red-100 bg-red-50 py-2.5 text-xs font-bold text-red-500 hover:bg-red-100 transition-colors"
+              >
+                <X className="h-3.5 w-3.5" />
+                Cancelar
+              </button>
+            )}
+          </div>
+        )}
+
+        {appointment.status === "completed" && (
+          <div className="mt-4">
+            {review ? (
+              <ReviewDisplay review={review} />
+            ) : (
+              onOpenReview && (
+                <button
+                  onClick={() => onOpenReview(appointment)}
+                  className="w-full flex items-center justify-between rounded-2xl bg-gradient-to-r from-amber-400 to-orange-400 px-4 py-3 text-sm font-bold text-white hover:opacity-90 transition-opacity shadow-md shadow-amber-200/50"
+                >
+                  <div className="flex items-center gap-2">
+                    <Star className="h-4 w-4 fill-white" />
+                    Avaliar serviço
+                  </div>
+                  <ChevronRight className="h-4 w-4" />
+                </button>
+              )
+            )}
           </div>
         )}
       </div>
-
-      {appointment.status === "confirmed" && (
-        <div className="flex gap-2 pt-1">
-          {whatsappUrl && (
-            <a
-              href={whatsappUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="flex flex-1 items-center justify-center gap-1.5 rounded-lg border border-gray-200 py-2 text-xs font-medium text-gray-700 hover:bg-gray-50 transition-colors"
-            >
-              <MessageCircle className="h-3.5 w-3.5" />
-              WhatsApp
-            </a>
-          )}
-          {professional?.slug && (
-            <Link
-              href={`/${professional.slug}`}
-              className="flex flex-1 items-center justify-center gap-1.5 rounded-lg border border-gray-200 py-2 text-xs font-medium text-gray-700 hover:bg-gray-50 transition-colors"
-            >
-              <ChevronRight className="h-3.5 w-3.5" />
-              Reagendar
-            </Link>
-          )}
-          {showCancelButton && (
-            <button
-              onClick={() => onCancel(appointment.id)}
-              className="flex flex-1 items-center justify-center gap-1.5 rounded-lg border border-red-200 py-2 text-xs font-medium text-red-600 hover:bg-red-50 transition-colors"
-            >
-              <X className="h-3.5 w-3.5" />
-              Cancelar
-            </button>
-          )}
-        </div>
-      )}
-
-      {appointment.status === "completed" && (
-        <div className="pt-1">
-          {review ? (
-            <ReviewDisplay review={review} />
-          ) : (
-            onOpenReview && (
-              <button
-                onClick={() => onOpenReview(appointment)}
-                className="flex w-full items-center justify-center gap-1.5 rounded-lg border border-amber-200 bg-amber-50 py-2 text-xs font-medium text-amber-700 hover:bg-amber-100 transition-colors"
-              >
-                <Star className="h-3.5 w-3.5 fill-amber-400 text-amber-400" />
-                Avaliar serviço
-              </button>
-            )
-          )}
-        </div>
-      )}
     </div>
   );
 }
 
+// ─── Upcoming Tab ─────────────────────────────────────────────────────────────
+
 function UpcomingTab({ clientId }: { clientId: string }) {
-  const [appointments, setAppointments] = useState<AppointmentWithDetails[]>([]);
+  const [pending, setPending] = useState<AppointmentWithDetails[]>([]);
+  const [confirmed, setConfirmed] = useState<AppointmentWithDetails[]>([]);
+  const [completedPending, setCompletedPending] = useState<AppointmentWithDetails[]>([]);
+  const [reviewModalAppt, setReviewModalAppt] = useState<AppointmentWithDetails | null>(null);
+  const [reviews, setReviews] = useState<Record<string, Review>>({});
   const [loading, setLoading] = useState(true);
   const [cancelId, setCancelId] = useState<string | null>(null);
   const [cancelling, setCancelling] = useState(false);
+  const today = todayISO();
 
-  const fetchUpcoming = useCallback(async () => {
+  const fetchData = useCallback(async () => {
     setLoading(true);
     try {
-      const res = await fetch("/api/client/appointments?status=upcoming");
+      // Fetch all appointments (pending, confirmed, recently-completed)
+      const res = await fetch("/api/client/appointments?status=all&limit=100");
       const data = await res.json();
-      if (res.ok) setAppointments(data.appointments ?? []);
+      if (!res.ok) {
+        toast.error(data.error ?? "Erro ao carregar agendamentos.");
+        return;
+      }
+
+      const all: AppointmentWithDetails[] = data.appointments ?? [];
+
+      const pendingAppts = all
+        .filter((a) => a.status === "pending")
+        .sort((a, b) => a.date.localeCompare(b.date) || a.start_time.localeCompare(b.start_time));
+
+      const allConfirmed = all
+        .filter((a) => a.status === "confirmed")
+        .sort((a, b) => a.date.localeCompare(b.date) || a.start_time.localeCompare(b.start_time));
+
+      const recentCompleted = all.filter((a) => a.status === "completed").slice(0, 10);
+
+      setPending(pendingAppts);
+      setConfirmed(allConfirmed);
+
+      if (recentCompleted.length > 0) {
+        const ids = recentCompleted.map((a) => a.id).join(",");
+        const reviewsRes = await fetch(`/api/client/reviews?appointment_ids=${ids}`);
+        if (reviewsRes.ok) {
+          const rd = await reviewsRes.json();
+          const reviewMap: Record<string, Review> = {};
+          (rd.reviews as Review[]).forEach((r) => { reviewMap[r.appointment_id] = r; });
+          setReviews(reviewMap);
+          setCompletedPending(recentCompleted.filter((a) => !reviewMap[a.id]));
+        } else {
+          setCompletedPending(recentCompleted);
+        }
+      } else {
+        setCompletedPending([]);
+      }
     } finally {
       setLoading(false);
     }
   }, []);
 
-  useEffect(() => {
-    fetchUpcoming();
-  }, [fetchUpcoming, clientId]);
+  useEffect(() => { fetchData(); }, [fetchData, clientId]);
 
   async function handleCancel() {
     if (!cancelId) return;
     setCancelling(true);
     try {
-      const res = await fetch(
-        `/api/client/appointments/${cancelId}/cancel`,
-        { method: "PATCH" }
-      );
+      const res = await fetch(`/api/client/appointments/${cancelId}/cancel`, { method: "PATCH" });
       const data = await res.json();
-      if (res.ok) {
-        toast.success("Agendamento cancelado.");
-        setCancelId(null);
-        fetchUpcoming();
-      } else {
-        toast.error(data.error || "Erro ao cancelar agendamento.");
-      }
-    } finally {
-      setCancelling(false);
-    }
+      if (res.ok) { toast.success("Agendamento cancelado."); setCancelId(null); fetchData(); }
+      else toast.error(data.error || "Erro ao cancelar.");
+    } finally { setCancelling(false); }
   }
 
   if (loading) {
     return (
-      <div className="space-y-3">
-        {[1, 2].map((i) => (
-          <div
-            key={i}
-            className="h-32 rounded-xl bg-gray-100 animate-pulse"
-          />
-        ))}
+      <div className="space-y-4">
+        {[1, 2, 3].map((i) => <div key={i} className="h-36 rounded-3xl bg-gray-100 animate-pulse" />)}
       </div>
     );
   }
 
-  if (appointments.length === 0) {
-    return (
-      <div className="rounded-xl border border-dashed border-gray-200 bg-gray-50 px-6 py-12 text-center">
-        <Calendar className="mx-auto mb-3 h-10 w-10 text-gray-300" />
-        <p className="font-medium text-gray-600">Nenhum agendamento futuro</p>
-        <p className="mt-1 text-sm text-gray-400">
-          Que tal agendar um serviço?
-        </p>
-      </div>
-    );
-  }
+  const isEmpty = pending.length === 0 && confirmed.length === 0 && completedPending.length === 0;
 
   return (
     <>
-      <div className="space-y-3">
-        {appointments.map((appt) => (
-          <AppointmentCard
-            key={appt.id}
-            appointment={appt}
-            onCancel={setCancelId}
-            showCancelButton
-          />
-        ))}
+      <div className="space-y-6">
+        {completedPending.length > 0 && (
+          <section>
+            <div className="flex items-center gap-2 mb-3">
+              <div className="h-2 w-2 rounded-full bg-amber-400 animate-pulse" />
+              <p className="text-xs font-bold text-amber-600 uppercase tracking-wider">
+                Avaliar serviços concluídos
+              </p>
+            </div>
+            <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+              {completedPending.map((appt) => (
+                <AppointmentCard
+                  key={appt.id}
+                  appointment={appt}
+                  review={reviews[appt.id] ?? null}
+                  onOpenReview={setReviewModalAppt}
+                />
+              ))}
+            </div>
+          </section>
+        )}
+
+        {pending.length > 0 && (
+          <section>
+            <div className="flex items-center gap-2 mb-3">
+              <div className="h-2 w-2 rounded-full bg-yellow-400 animate-pulse" />
+              <p className="text-xs font-bold text-yellow-600 uppercase tracking-wider">
+                Aguardando confirmação
+              </p>
+            </div>
+            <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+              {pending.map((appt) => (
+                <AppointmentCard
+                  key={appt.id}
+                  appointment={appt}
+                  onCancel={setCancelId}
+                  showCancelButton
+                />
+              ))}
+            </div>
+          </section>
+        )}
+
+        {confirmed.length > 0 && (
+          <section>
+            <div className="flex items-center gap-2 mb-3">
+              <div className="h-2 w-2 rounded-full bg-emerald-400" />
+              <p className="text-xs font-bold text-emerald-700 uppercase tracking-wider">
+                Agendamentos confirmados
+              </p>
+            </div>
+            <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+              {confirmed.map((appt) => (
+                <AppointmentCard
+                  key={appt.id}
+                  appointment={appt}
+                  onCancel={setCancelId}
+                  showCancelButton={appt.date >= today}
+                />
+              ))}
+            </div>
+          </section>
+        )}
+
+        {isEmpty && (
+          <div className="flex flex-col items-center justify-center py-20 text-center">
+            <div className="flex h-24 w-24 items-center justify-center rounded-3xl bg-gray-100 mb-5">
+              <Calendar className="h-12 w-12 text-gray-300" />
+            </div>
+            <p className="font-bold text-gray-700 text-lg">Nenhum agendamento</p>
+            <p className="text-sm text-gray-400 mt-1.5">Agende um serviço para começar</p>
+          </div>
+        )}
       </div>
 
       <ConfirmDialog
@@ -589,9 +657,19 @@ function UpcomingTab({ clientId }: { clientId: string }) {
         variant="danger"
         isLoading={cancelling}
       />
+
+      {reviewModalAppt && (
+        <ReviewModal
+          appointment={reviewModalAppt}
+          onClose={() => setReviewModalAppt(null)}
+          onSubmitted={() => { setReviewModalAppt(null); fetchData(); }}
+        />
+      )}
     </>
   );
 }
+
+// ─── History Tab ──────────────────────────────────────────────────────────────
 
 function HistoryTab({
   initialReviewAppointmentId,
@@ -613,67 +691,37 @@ function HistoryTab({
   const fetchHistory = useCallback(async () => {
     setLoading(true);
     try {
-      const params = new URLSearchParams({
-        status: statusFilter === "all" ? "all" : statusFilter,
-        limit: String(limit),
-        offset: String(offset),
-      });
-      // For history, exclude upcoming confirmed
+      // "all" → past (completed + cancelled); specific filter → that status
+      const apiStatus = statusFilter === "all" ? "past" : statusFilter;
+      const params = new URLSearchParams({ status: apiStatus, limit: String(limit), offset: String(offset) });
       const res = await fetch(`/api/client/appointments?${params}`);
       const data = await res.json();
       if (res.ok) {
         const appts: AppointmentWithDetails[] = data.appointments ?? [];
         setAppointments(appts);
         setTotal(data.total ?? 0);
-
-        // Fetch existing reviews for completed appointments
-        const completedIds = appts
-          .filter((a) => a.status === "completed")
-          .map((a) => a.id);
+        const completedIds = appts.filter((a) => a.status === "completed").map((a) => a.id);
         if (completedIds.length > 0) {
-          const reviewsRes = await fetch(
-            `/api/client/reviews?appointment_ids=${completedIds.join(",")}`
-          );
-          if (reviewsRes.ok) {
-            const reviewsData = await reviewsRes.json();
-            const reviewMap: Record<string, Review> = {};
-            (reviewsData.reviews as Review[])?.forEach((r) => {
-              reviewMap[r.appointment_id] = r;
-            });
-            setReviews((prev) => ({ ...prev, ...reviewMap }));
+          const rRes = await fetch(`/api/client/reviews?appointment_ids=${completedIds.join(",")}`);
+          if (rRes.ok) {
+            const rd = await rRes.json();
+            const map: Record<string, Review> = {};
+            (rd.reviews as Review[])?.forEach((r) => { map[r.appointment_id] = r; });
+            setReviews((prev) => ({ ...prev, ...map }));
           }
         }
       }
-    } finally {
-      setLoading(false);
-    }
+    } finally { setLoading(false); }
   }, [statusFilter, offset]);
 
-  useEffect(() => {
-    fetchHistory();
-  }, [fetchHistory]);
+  useEffect(() => { fetchHistory(); }, [fetchHistory]);
 
-  // Auto-open review modal for the appointment from ?review= query param
   useEffect(() => {
-    if (
-      initialReviewAppointmentId &&
-      !initialOpenDone.current &&
-      appointments.length > 0
-    ) {
-      const appt = appointments.find(
-        (a) => a.id === initialReviewAppointmentId && a.status === "completed"
-      );
-      if (appt && !reviews[appt.id]) {
-        setReviewModalAppt(appt);
-        initialOpenDone.current = true;
-      }
+    if (initialReviewAppointmentId && !initialOpenDone.current && appointments.length > 0) {
+      const appt = appointments.find((a) => a.id === initialReviewAppointmentId && a.status === "completed");
+      if (appt && !reviews[appt.id]) { setReviewModalAppt(appt); initialOpenDone.current = true; }
     }
   }, [appointments, reviews, initialReviewAppointmentId]);
-
-  function handleFilterChange(f: typeof statusFilter) {
-    setStatusFilter(f);
-    setOffset(0);
-  }
 
   const filters: { value: typeof statusFilter; label: string }[] = [
     { value: "all", label: "Todos" },
@@ -683,17 +731,12 @@ function HistoryTab({
 
   return (
     <div className="space-y-4">
-      {/* Filter tabs */}
       <div className="flex gap-2">
         {filters.map((f) => (
           <button
             key={f.value}
-            onClick={() => handleFilterChange(f.value)}
-            className={`rounded-full px-3 py-1.5 text-xs font-medium transition-colors ${
-              statusFilter === f.value
-                ? "bg-secondary text-white"
-                : "bg-gray-100 text-gray-600 hover:bg-gray-200"
-            }`}
+            onClick={() => { setStatusFilter(f.value); setOffset(0); }}
+            className={`rounded-2xl px-4 py-2 text-xs font-bold transition-colors ${statusFilter === f.value ? "bg-secondary text-white shadow-sm" : "bg-white border border-gray-200 text-gray-500 hover:bg-gray-50"}`}
           >
             {f.label}
           </button>
@@ -701,112 +744,61 @@ function HistoryTab({
       </div>
 
       {loading ? (
-        <div className="space-y-3">
-          {[1, 2, 3].map((i) => (
-            <div key={i} className="h-24 rounded-xl bg-gray-100 animate-pulse" />
-          ))}
-        </div>
+        <div className="space-y-3">{[1, 2, 3].map((i) => <div key={i} className="h-36 rounded-3xl bg-gray-100 animate-pulse" />)}</div>
       ) : appointments.length === 0 ? (
-        <div className="rounded-xl border border-dashed border-gray-200 bg-gray-50 px-6 py-12 text-center">
-          <History className="mx-auto mb-3 h-10 w-10 text-gray-300" />
-          <p className="font-medium text-gray-600">Nenhum histórico encontrado</p>
+        <div className="flex flex-col items-center justify-center py-16 text-center">
+          <div className="flex h-20 w-20 items-center justify-center rounded-3xl bg-gray-100 mb-4">
+            <History className="h-10 w-10 text-gray-300" />
+          </div>
+          <p className="font-bold text-gray-600">Nenhum histórico</p>
         </div>
       ) : (
-        <div className="space-y-3">
+        <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
           {appointments.map((appt) => (
-            <AppointmentCard
-              key={appt.id}
-              appointment={appt}
-              onCancel={() => {}}
-              showCancelButton={false}
-              review={reviews[appt.id] ?? null}
-              onOpenReview={setReviewModalAppt}
-            />
+            <AppointmentCard key={appt.id} appointment={appt} review={reviews[appt.id] ?? null} onOpenReview={setReviewModalAppt} />
           ))}
         </div>
       )}
 
-      {/* Pagination */}
       {total > limit && (
-        <div className="flex items-center justify-between pt-2">
-          <button
-            onClick={() => setOffset(Math.max(0, offset - limit))}
-            disabled={offset === 0}
-            className="rounded-lg border border-gray-200 px-3 py-1.5 text-xs font-medium text-gray-600 disabled:opacity-40 hover:bg-gray-50"
-          >
-            ← Anterior
-          </button>
-          <span className="text-xs text-gray-500">
-            {offset + 1}–{Math.min(offset + limit, total)} de {total}
-          </span>
-          <button
-            onClick={() => setOffset(offset + limit)}
-            disabled={offset + limit >= total}
-            className="rounded-lg border border-gray-200 px-3 py-1.5 text-xs font-medium text-gray-600 disabled:opacity-40 hover:bg-gray-50"
-          >
-            Próximo →
-          </button>
+        <div className="flex items-center justify-between pt-1">
+          <button onClick={() => setOffset(Math.max(0, offset - limit))} disabled={offset === 0} className="rounded-2xl border border-gray-200 bg-white px-4 py-2 text-xs font-bold text-gray-600 disabled:opacity-40 hover:bg-gray-50">← Anterior</button>
+          <span className="text-xs text-gray-400">{offset + 1}–{Math.min(offset + limit, total)} de {total}</span>
+          <button onClick={() => setOffset(offset + limit)} disabled={offset + limit >= total} className="rounded-2xl border border-gray-200 bg-white px-4 py-2 text-xs font-bold text-gray-600 disabled:opacity-40 hover:bg-gray-50">Próximo →</button>
         </div>
       )}
 
-      {/* Review Modal */}
       {reviewModalAppt && (
         <ReviewModal
           appointment={reviewModalAppt}
-          onClose={() => {
-            setReviewModalAppt(null);
-            onReviewModalClosed?.();
-          }}
-          onSubmitted={(review) => {
-            setReviews((prev) => ({ ...prev, [review.appointment_id]: review }));
-          }}
+          onClose={() => { setReviewModalAppt(null); onReviewModalClosed?.(); }}
+          onSubmitted={(review) => { setReviews((prev) => ({ ...prev, [review.appointment_id]: review })); }}
         />
       )}
     </div>
   );
 }
 
+// ─── Profile Tab ──────────────────────────────────────────────────────────────
+
 function ProfileTab({ client, onUpdated }: { client: Client; onUpdated: (c: Client) => void }) {
   const router = useRouter();
-  const [form, setForm] = useState({
-    name: client.name,
-    phone: client.phone ?? "",
-  });
+  const [form, setForm] = useState({ name: client.name, phone: client.phone ?? "" });
   const [saving, setSaving] = useState(false);
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
   const [deleteConfirmText, setDeleteConfirmText] = useState("");
   const [deleting, setDeleting] = useState(false);
 
-  function handleChange(e: React.ChangeEvent<HTMLInputElement>) {
-    setForm((prev) => ({ ...prev, [e.target.name]: e.target.value }));
-  }
-
   async function handleSave(e: React.FormEvent) {
     e.preventDefault();
-    if (!form.name.trim() || form.name.trim().length < 2) {
-      toast.error("O nome deve ter pelo menos 2 caracteres.");
-      return;
-    }
+    if (!form.name.trim() || form.name.trim().length < 2) { toast.error("O nome deve ter pelo menos 2 caracteres."); return; }
     setSaving(true);
     try {
-      const res = await fetch("/api/client/profile", {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          name: form.name.trim(),
-          phone: form.phone || null,
-        }),
-      });
+      const res = await fetch("/api/client/profile", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name: form.name.trim(), phone: form.phone || null }) });
       const data = await res.json();
-      if (res.ok) {
-        toast.success("Dados atualizados com sucesso.");
-        onUpdated(data.client);
-      } else {
-        toast.error(data.error || "Erro ao salvar dados.");
-      }
-    } finally {
-      setSaving(false);
-    }
+      if (res.ok) { toast.success("Dados atualizados!"); onUpdated(data.client); }
+      else toast.error(data.error || "Erro ao salvar.");
+    } finally { setSaving(false); }
   }
 
   async function handleDeleteAccount() {
@@ -814,162 +806,64 @@ function ProfileTab({ client, onUpdated }: { client: Client; onUpdated: (c: Clie
     try {
       const res = await fetch("/api/client/account", { method: "DELETE" });
       const data = await res.json();
-      if (res.ok) {
-        toast.success("Conta excluída com sucesso.");
-        router.push("/");
-        router.refresh();
-      } else {
-        toast.error(data.error || "Erro ao excluir conta.");
-      }
-    } finally {
-      setDeleting(false);
-      setDeleteDialogOpen(false);
-    }
+      if (res.ok) { toast.success("Conta excluída."); router.push("/"); }
+      else toast.error(data.error || "Erro ao excluir conta.");
+    } finally { setDeleting(false); }
   }
 
   return (
-    <div className="space-y-6">
-      <form onSubmit={handleSave} className="space-y-4">
-        <div className="flex flex-col gap-1">
-          <label htmlFor="profile-name" className="text-sm font-medium text-foreground">
-            Nome completo
-          </label>
-          <div className="relative">
-            <div className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400">
-              <User className="h-4 w-4" />
-            </div>
-            <input
-              id="profile-name"
-              name="name"
-              type="text"
-              required
-              value={form.name}
-              onChange={handleChange}
-              placeholder="Seu nome"
-              className="h-10 w-full rounded-xl border border-gray-300 bg-white pl-10 pr-3 py-2 text-sm text-foreground transition-all duration-200 placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-secondary/30 focus:border-secondary"
-            />
-          </div>
+    <div className="space-y-4">
+      <div className="rounded-3xl bg-gradient-to-br from-secondary/10 to-orange-50 border border-secondary/10 p-5 flex items-center gap-4">
+        <div className="flex h-16 w-16 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-secondary to-orange-400 text-white font-bold text-2xl shadow-md shadow-secondary/20">
+          {client.name.charAt(0).toUpperCase()}
         </div>
-
-        <div className="flex flex-col gap-1">
-          <label htmlFor="profile-email" className="text-sm font-medium text-foreground">
-            E-mail
-          </label>
-          <div className="relative">
-            <div className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400">
-              <Mail className="h-4 w-4" />
-            </div>
-            <input
-              id="profile-email"
-              type="email"
-              value={client.email}
-              disabled
-              className="h-10 w-full rounded-xl border border-gray-200 bg-gray-50 pl-10 pr-3 py-2 text-sm text-gray-400 cursor-not-allowed"
-            />
-          </div>
-          <p className="text-xs text-gray-400">O e-mail não pode ser alterado.</p>
+        <div>
+          <p className="font-bold text-gray-900 text-lg">{client.name}</p>
+          <p className="text-sm text-gray-500">{client.email}</p>
         </div>
+      </div>
 
-        <div className="flex flex-col gap-1">
-          <label htmlFor="profile-phone" className="text-sm font-medium text-foreground">
-            Telefone / WhatsApp{" "}
-            <span className="text-gray-400 font-normal">(opcional)</span>
-          </label>
-          <div className="relative">
-            <div className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400">
-              <Phone className="h-4 w-4" />
-            </div>
-            <input
-              id="profile-phone"
-              name="phone"
-              type="tel"
-              value={form.phone}
-              onChange={handleChange}
-              placeholder="(11) 99999-9999"
-              className="h-10 w-full rounded-xl border border-gray-300 bg-white pl-10 pr-3 py-2 text-sm text-foreground transition-all duration-200 placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-secondary/30 focus:border-secondary"
-            />
+      <div className="rounded-3xl bg-white border border-gray-100 shadow-sm p-5">
+        <p className="text-xs font-bold text-gray-400 uppercase tracking-wider mb-4">Dados pessoais</p>
+        <form onSubmit={handleSave} className="space-y-3">
+          <div>
+            <label className="block text-xs font-bold text-gray-500 mb-1.5">Nome completo</label>
+            <input name="name" value={form.name} onChange={(e) => setForm((p) => ({ ...p, name: e.target.value }))} className="w-full rounded-2xl border border-gray-200 px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-secondary/20 focus:border-secondary" />
           </div>
-        </div>
+          <div>
+            <label className="block text-xs font-bold text-gray-500 mb-1.5">Telefone</label>
+            <input name="phone" value={form.phone} onChange={(e) => setForm((p) => ({ ...p, phone: e.target.value }))} placeholder="(11) 99999-9999" className="w-full rounded-2xl border border-gray-200 px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-secondary/20 focus:border-secondary" />
+          </div>
+          <div>
+            <label className="block text-xs font-bold text-gray-500 mb-1.5">E-mail</label>
+            <input value={client.email} disabled className="w-full rounded-2xl border border-gray-100 bg-gray-50 px-4 py-3 text-sm text-gray-400 cursor-not-allowed" />
+          </div>
+          <button type="submit" disabled={saving} className="w-full rounded-2xl bg-secondary py-3 text-sm font-bold text-white hover:bg-secondary/90 disabled:opacity-60 transition-colors shadow-sm">
+            {saving ? "Salvando..." : "Salvar alterações"}
+          </button>
+        </form>
+      </div>
 
-        <button
-          type="submit"
-          disabled={saving}
-          className="flex w-full items-center justify-center gap-2 rounded-xl bg-secondary px-4 py-2.5 text-sm font-semibold text-white hover:bg-secondary/90 disabled:opacity-60 transition-all active:scale-[0.98]"
-        >
-          {saving ? (
-            <>
-              <svg className="h-4 w-4 animate-spin" viewBox="0 0 24 24" fill="none">
-                <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
-                <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
-              </svg>
-              Salvando...
-            </>
-          ) : (
-            "Salvar alterações"
-          )}
-        </button>
-      </form>
-
-      <div className="border-t border-gray-100 pt-6">
-        <h3 className="mb-3 text-sm font-semibold text-red-600">Zona de perigo</h3>
-        <button
-          onClick={() => setDeleteDialogOpen(true)}
-          className="flex w-full items-center justify-center gap-2 rounded-xl border border-red-200 px-4 py-2.5 text-sm font-medium text-red-600 hover:bg-red-50 transition-colors"
-        >
+      <div className="rounded-3xl bg-white border border-red-100 shadow-sm p-5">
+        <p className="text-xs font-bold text-red-400 uppercase tracking-wider mb-3">Zona de perigo</p>
+        <button onClick={() => setDeleteDialogOpen(true)} className="w-full flex items-center justify-center gap-2 rounded-2xl border border-red-200 bg-red-50 py-3 text-sm font-bold text-red-500 hover:bg-red-100 transition-colors">
           <Trash2 className="h-4 w-4" />
           Excluir minha conta
         </button>
-        <p className="mt-1.5 text-xs text-gray-400">
-          Esta ação é irreversível. Todos os seus dados serão apagados permanentemente.
-        </p>
+        <p className="text-xs text-gray-400 mt-2 text-center">Esta ação é irreversível.</p>
       </div>
 
-      {/* Delete confirmation dialog */}
       {deleteDialogOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center">
-          <div
-            className="absolute inset-0 bg-black/40 backdrop-blur-sm"
-            onClick={() => setDeleteDialogOpen(false)}
-          />
-          <div className="relative z-10 mx-4 w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl">
-            <h2 className="font-heading text-xl font-semibold text-foreground mb-2">
-              Excluir conta
-            </h2>
-            <p className="text-sm text-gray-600 mb-4">
-              Tem certeza? Todos os seus dados serão apagados permanentemente.
-              Para confirmar, digite <strong>EXCLUIR</strong> abaixo.
-            </p>
-            <input
-              type="text"
-              value={deleteConfirmText}
-              onChange={(e) => setDeleteConfirmText(e.target.value)}
-              placeholder="Digite EXCLUIR para confirmar"
-              className="mb-4 h-10 w-full rounded-xl border border-gray-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-red-300 focus:border-red-400"
-            />
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+          <div className="absolute inset-0 bg-black/50 backdrop-blur-sm" onClick={() => setDeleteDialogOpen(false)} />
+          <div className="relative z-10 w-full max-w-sm rounded-3xl bg-white p-6 shadow-2xl">
+            <h2 className="font-bold text-xl text-gray-900 mb-2">Excluir conta</h2>
+            <p className="text-sm text-gray-500 mb-4">Para confirmar, digite <strong className="text-red-500">EXCLUIR</strong> abaixo.</p>
+            <input type="text" value={deleteConfirmText} onChange={(e) => setDeleteConfirmText(e.target.value)} placeholder="EXCLUIR" className="mb-4 w-full rounded-2xl border border-gray-200 px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-red-200" />
             <div className="flex gap-3">
-              <button
-                onClick={() => setDeleteDialogOpen(false)}
-                disabled={deleting}
-                className="flex-1 rounded-xl border border-gray-200 px-4 py-2 text-sm font-medium text-gray-600 hover:bg-gray-50 disabled:opacity-60"
-              >
-                Cancelar
-              </button>
-              <button
-                onClick={handleDeleteAccount}
-                disabled={deleteConfirmText !== "EXCLUIR" || deleting}
-                className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-red-600 px-4 py-2 text-sm font-semibold text-white hover:bg-red-700 disabled:opacity-60"
-              >
-                {deleting ? (
-                  <>
-                    <svg className="h-4 w-4 animate-spin" viewBox="0 0 24 24" fill="none">
-                      <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
-                      <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
-                    </svg>
-                    Excluindo...
-                  </>
-                ) : (
-                  "Excluir conta"
-                )}
+              <button onClick={() => setDeleteDialogOpen(false)} disabled={deleting} className="flex-1 rounded-2xl border border-gray-200 py-3 text-sm font-bold text-gray-600 hover:bg-gray-50 disabled:opacity-60">Cancelar</button>
+              <button onClick={handleDeleteAccount} disabled={deleteConfirmText !== "EXCLUIR" || deleting} className="flex-1 rounded-2xl bg-red-500 py-3 text-sm font-bold text-white hover:bg-red-600 disabled:opacity-50">
+                {deleting ? "Excluindo..." : "Excluir"}
               </button>
             </div>
           </div>
@@ -979,134 +873,58 @@ function ProfileTab({ client, onUpdated }: { client: Client; onUpdated: (c: Clie
   );
 }
 
+
 // ─── Reviews Tab ──────────────────────────────────────────────────────────────
 
 function ReviewsTab() {
-  const [reviews, setReviews] = useState<
-    {
-      id: string;
-      rating: number;
-      comment?: string;
-      created_at: string;
-      appointment_id: string;
-      professional_name?: string;
-      business_name?: string;
-      service_name?: string;
-    }[]
-  >([]);
+  const [reviews, setReviews] = useState<{ id: string; rating: number; comment?: string; created_at: string; appointment_id: string; business_name?: string; service_name?: string }[]>([]);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    // Fetch all completed appointments to get appointment_ids, then fetch reviews
     fetch("/api/client/appointments?status=completed&limit=100")
       .then((r) => r.json())
       .then(async (data) => {
-        const appts: {
-          id: string;
-          date: string;
-          services: { name: string } | null;
-          professionals: { name: string; business_name: string } | null;
-        }[] = data.appointments ?? [];
-
-        if (appts.length === 0) {
-          setLoading(false);
-          return;
-        }
-
+        const appts: { id: string; services: { name: string } | null; store: { name: string; business_name: string } | null }[] = data.appointments ?? [];
+        if (appts.length === 0) { setLoading(false); return; }
         const ids = appts.map((a) => a.id).join(",");
-        const reviewsRes = await fetch(
-          `/api/client/reviews?appointment_ids=${ids}`
-        );
-        const reviewsData = await reviewsRes.json();
-        const rawReviews: {
-          id: string;
-          rating: number;
-          comment?: string;
-          created_at: string;
-          appointment_id: string;
-        }[] = reviewsData.reviews ?? [];
-
-        const apptMap = new Map(appts.map((a) => [a.id, a]));
-        const enriched = rawReviews.map((r) => {
-          const appt = apptMap.get(r.appointment_id);
-          return {
-            ...r,
-            professional_name: appt?.professionals?.name,
-            business_name: appt?.professionals?.business_name,
-            service_name: appt?.services?.name,
-          };
-        });
-        enriched.sort(
-          (a, b) =>
-            new Date(b.created_at).getTime() - new Date(a.created_at).getTime()
-        );
+        const rRes = await fetch(`/api/client/reviews?appointment_ids=${ids}`);
+        const rData = await rRes.json();
+        const raw: { id: string; rating: number; comment?: string; created_at: string; appointment_id: string }[] = rData.reviews ?? [];
+        const map = new Map(appts.map((a) => [a.id, a]));
+        const enriched = raw.map((r) => ({ ...r, business_name: map.get(r.appointment_id)?.store?.business_name, service_name: map.get(r.appointment_id)?.services?.name }));
+        enriched.sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime());
         setReviews(enriched);
       })
       .finally(() => setLoading(false));
   }, []);
 
-  if (loading) {
-    return (
-      <div className="space-y-3">
-        {[1, 2, 3].map((i) => (
-          <div key={i} className="h-24 rounded-xl bg-gray-100 animate-pulse" />
-        ))}
-      </div>
-    );
-  }
+  if (loading) return <div className="space-y-3">{[1, 2, 3].map((i) => <div key={i} className="h-24 rounded-3xl bg-gray-100 animate-pulse" />)}</div>;
 
   if (reviews.length === 0) {
     return (
-      <div className="rounded-xl border border-dashed border-gray-200 bg-gray-50 px-6 py-12 text-center">
-        <Star className="mx-auto mb-3 h-10 w-10 text-gray-300" />
-        <p className="font-medium text-gray-600">Nenhuma avaliação ainda</p>
-        <p className="mt-1 text-sm text-gray-400">
-          Suas avaliações aparecerão aqui após concluir um serviço.
-        </p>
+      <div className="flex flex-col items-center justify-center py-20 text-center">
+        <div className="flex h-24 w-24 items-center justify-center rounded-3xl bg-amber-50 mb-5">
+          <Star className="h-12 w-12 text-amber-300" />
+        </div>
+        <p className="font-bold text-gray-700 text-lg">Nenhuma avaliação ainda</p>
+        <p className="text-sm text-gray-400 mt-1.5">Avalie seus serviços concluídos</p>
       </div>
     );
   }
 
   return (
-    <div className="space-y-3">
+    <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
       {reviews.map((review) => (
-        <div
-          key={review.id}
-          className="rounded-2xl border border-gray-100 bg-white p-4 shadow-sm space-y-2"
-        >
-          <div className="flex items-start justify-between gap-2">
+        <div key={review.id} className="rounded-3xl bg-white border border-gray-100 shadow-sm p-5">
+          <div className="flex items-start justify-between gap-2 mb-3">
             <div>
-              <p className="font-semibold text-sm text-foreground">
-                {review.business_name ?? "Negócio"}
-              </p>
-              {review.service_name && (
-                <p className="text-xs text-gray-500">{review.service_name}</p>
-              )}
+              <p className="font-bold text-gray-900">{review.business_name ?? "Negócio"}</p>
+              {review.service_name && <p className="text-sm text-gray-500">{review.service_name}</p>}
             </div>
-            <span className="text-xs text-gray-400">
-              {new Intl.DateTimeFormat("pt-BR", {
-                day: "2-digit",
-                month: "short",
-                year: "numeric",
-              }).format(new Date(review.created_at))}
-            </span>
+            <span className="text-xs text-gray-400 shrink-0">{new Intl.DateTimeFormat("pt-BR", { day: "2-digit", month: "short", year: "numeric" }).format(new Date(review.created_at))}</span>
           </div>
-          <div className="flex items-center gap-1">
-            {[1, 2, 3, 4, 5].map((s) => (
-              <Star
-                key={s}
-                size={14}
-                className={
-                  s <= review.rating
-                    ? "text-amber-400 fill-amber-400"
-                    : "text-gray-300"
-                }
-              />
-            ))}
-          </div>
-          {review.comment && (
-            <p className="text-sm text-gray-600">{review.comment}</p>
-          )}
+          <StarDisplay rating={review.rating} size={18} />
+          {review.comment && <p className="text-sm text-gray-600 mt-2">{review.comment}</p>}
         </div>
       ))}
     </div>
@@ -1116,65 +934,30 @@ function ReviewsTab() {
 // ─── Recent Stores Tab ────────────────────────────────────────────────────────
 
 function RecentStoresTab() {
-  const [professionals, setProfessionals] = useState<
-    {
-      id: string;
-      name: string;
-      business_name: string;
-      slug: string;
-      lastDate: string;
-    }[]
-  >([]);
+  const [professionals, setProfessionals] = useState<{ id: string; name: string; business_name: string; slug: string }[]>([]);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     fetch("/api/client/appointments?status=completed&limit=20")
       .then((r) => r.json())
       .then((data) => {
-        const appts: {
-          date: string;
-          professionals: {
-            id: string;
-            name: string;
-            business_name: string;
-            slug: string;
-          } | null;
-        }[] = data.appointments ?? [];
-
-        const seen = new Map<
-          string,
-          { id: string; name: string; business_name: string; slug: string; lastDate: string }
-        >();
-        for (const appt of appts) {
-          const p = appt.professionals;
-          if (!p) continue;
-          if (!seen.has(p.id)) {
-            seen.set(p.id, { ...p, lastDate: appt.date });
-          }
-        }
+        const appts: { store: { id: string; name: string; business_name: string; slug: string } | null }[] = data.appointments ?? [];
+        const seen = new Map<string, { id: string; name: string; business_name: string; slug: string }>();
+        for (const appt of appts) { const p = appt.store; if (p && !seen.has(p.id)) seen.set(p.id, p); }
         setProfessionals(Array.from(seen.values()).slice(0, 5));
       })
       .finally(() => setLoading(false));
   }, []);
 
-  if (loading) {
-    return (
-      <div className="space-y-3">
-        {[1, 2].map((i) => (
-          <div key={i} className="h-20 rounded-xl bg-gray-100 animate-pulse" />
-        ))}
-      </div>
-    );
-  }
+  if (loading) return <div className="space-y-3">{[1, 2].map((i) => <div key={i} className="h-20 rounded-3xl bg-gray-100 animate-pulse" />)}</div>;
 
   if (professionals.length === 0) {
     return (
-      <div className="rounded-xl border border-dashed border-gray-200 bg-gray-50 px-6 py-12 text-center">
-        <ChevronRight className="mx-auto mb-3 h-10 w-10 text-gray-300" />
-        <p className="font-medium text-gray-600">Nenhuma loja recente</p>
-        <p className="mt-1 text-sm text-gray-400">
-          As lojas onde você agendou aparecerão aqui.
-        </p>
+      <div className="flex flex-col items-center justify-center py-20 text-center">
+        <div className="flex h-24 w-24 items-center justify-center rounded-3xl bg-gray-100 mb-5">
+          <Building2 className="h-12 w-12 text-gray-300" />
+        </div>
+        <p className="font-bold text-gray-700 text-lg">Nenhuma loja recente</p>
       </div>
     );
   }
@@ -1182,21 +965,14 @@ function RecentStoresTab() {
   return (
     <div className="space-y-3">
       {professionals.map((prof) => (
-        <div
-          key={prof.id}
-          className="flex items-center justify-between gap-3 rounded-2xl border border-gray-100 bg-white p-4 shadow-sm"
-        >
-          <div className="min-w-0">
-            <p className="font-semibold text-sm text-foreground truncate">
-              {prof.business_name}
-            </p>
+        <div key={prof.id} className="rounded-3xl bg-white border border-gray-100 shadow-sm p-4 flex items-center gap-3">
+          <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-secondary/10 text-secondary font-bold">{getInitials(prof.business_name)}</div>
+          <div className="flex-1 min-w-0">
+            <p className="font-bold text-gray-900 truncate">{prof.business_name}</p>
             <p className="text-xs text-gray-500 truncate">{prof.name}</p>
           </div>
-          <Link
-            href={`/${prof.slug}`}
-            className="shrink-0 inline-flex items-center gap-1.5 rounded-lg border border-secondary px-3 py-1.5 text-xs font-medium text-secondary hover:bg-secondary/5 transition-colors"
-          >
-            Agendar novamente
+          <Link href={`/${prof.slug}`} className="shrink-0 flex items-center gap-1 rounded-2xl bg-secondary/10 px-3 py-2 text-xs font-bold text-secondary hover:bg-secondary/20 transition-colors">
+            Agendar <ChevronRight className="h-3 w-3" />
           </Link>
         </div>
       ))}
@@ -1204,7 +980,7 @@ function RecentStoresTab() {
   );
 }
 
-// ─── Main Dashboard ────────────────────────────────────────────────────────────
+// ─── Main Dashboard ───────────────────────────────────────────────────────────
 
 function ClientDashboardContent() {
   const router = useRouter();
@@ -1214,30 +990,14 @@ function ClientDashboardContent() {
   const [activeTab, setActiveTab] = useState<DashboardTab>("upcoming");
   const reviewAppointmentId = searchParams.get("review");
 
-  // If ?review= is present, switch to history tab
-  useEffect(() => {
-    if (reviewAppointmentId) {
-      setActiveTab("history");
-    }
-  }, [reviewAppointmentId]);
+  useEffect(() => { if (reviewAppointmentId) setActiveTab("history"); }, [reviewAppointmentId]);
 
   useEffect(() => {
-    async function fetchProfile() {
-      try {
-        const res = await fetch("/api/client/profile");
-        if (!res.ok) {
-          router.push("/client/login");
-          return;
-        }
-        const data = await res.json();
-        setClient(data.client);
-      } catch {
-        router.push("/client/login");
-      } finally {
-        setLoading(false);
-      }
-    }
-    fetchProfile();
+    fetch("/api/client/profile")
+      .then((r) => { if (!r.ok) throw new Error(); return r.json(); })
+      .then((d) => setClient(d.client))
+      .catch(() => router.push("/client/login"))
+      .finally(() => setLoading(false));
   }, [router]);
 
   async function handleLogout() {
@@ -1249,154 +1009,169 @@ function ClientDashboardContent() {
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-background flex items-center justify-center">
-        <div className="flex flex-col items-center gap-3">
-          <svg className="h-8 w-8 animate-spin text-secondary" viewBox="0 0 24 24" fill="none">
-            <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
-            <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
-          </svg>
-          <p className="text-sm text-gray-500">Carregando...</p>
-        </div>
+      <div className="min-h-screen bg-gray-50 flex items-center justify-center">
+        <Zap className="h-8 w-8 text-secondary animate-pulse" />
       </div>
     );
   }
-
   if (!client) return null;
 
-  const tabs: { id: DashboardTab; label: string; icon: React.ReactNode }[] = [
-    { id: "upcoming", label: "Próximos", icon: <Calendar className="h-4 w-4" /> },
-    { id: "history", label: "Histórico", icon: <History className="h-4 w-4" /> },
-    { id: "reviews", label: "Avaliações", icon: <Star className="h-4 w-4" /> },
-    { id: "recent", label: "Lojas Recentes", icon: <ChevronRight className="h-4 w-4" /> },
-    { id: "profile", label: "Meus dados", icon: <User className="h-4 w-4" /> },
+  const tabs: { id: DashboardTab; label: string; icon: JSX.Element }[] = [
+    { id: "upcoming",  label: "Início",     icon: <CalendarCheck className="h-5 w-5" /> },
+    { id: "history",   label: "Histórico",  icon: <History className="h-5 w-5" /> },
+    { id: "reviews",   label: "Avaliações", icon: <Star className="h-5 w-5" /> },
+    { id: "recent",    label: "Lojas",      icon: <Building2 className="h-5 w-5" /> },
+    { id: "profile",   label: "Perfil",     icon: <User className="h-5 w-5" /> },
   ];
 
-  return (
-    <div className="min-h-screen bg-background">
-      {/* Header */}
-      <header className="sticky top-0 z-10 border-b border-gray-100 bg-white px-4 py-3">
-        <div className="mx-auto flex max-w-2xl items-center justify-between">
-          <Link href="/" className="flex items-center gap-2">
-            <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-secondary/10">
-              <Zap className="h-3.5 w-3.5 text-secondary" />
-            </div>
-            <span className="font-heading text-lg font-bold text-foreground">
-              Bokkai
-            </span>
-          </Link>
+  const tabTitles: Record<DashboardTab, string> = {
+    upcoming: "Meus agendamentos",
+    history:  "Histórico",
+    reviews:  "Avaliações",
+    recent:   "Lojas recentes",
+    profile:  "Meu perfil",
+  };
 
-          <div className="flex items-center gap-3">
-            <div className="text-right">
-              <p className="text-sm font-medium text-foreground leading-tight">
-                {client.name}
-              </p>
-              <p className="text-xs text-gray-400 leading-tight">{client.email}</p>
+  return (
+    <div className="min-h-screen bg-gray-50 md:flex">
+
+      {/* ── Desktop Sidebar ── */}
+      <aside className="hidden md:flex md:flex-col md:w-64 lg:w-72 md:min-h-screen md:bg-white md:border-r md:border-gray-100 md:shadow-sm md:sticky md:top-0 md:h-screen md:shrink-0">
+        {/* Logo */}
+        <div className="px-6 py-5 border-b border-gray-100">
+          <Link href="/" className="flex items-center gap-2.5 group">
+            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-secondary/10 group-hover:bg-secondary/20 transition-colors">
+              <Zap className="h-4.5 w-4.5 text-secondary" />
             </div>
-            <button
-              onClick={handleLogout}
-              className="flex h-8 w-8 items-center justify-center rounded-lg border border-gray-200 text-gray-500 hover:bg-gray-50 hover:text-red-500 transition-colors"
-              title="Sair"
-            >
-              <LogOut className="h-4 w-4" />
-            </button>
+            <span className="font-heading font-bold text-gray-900 text-lg">Bokkai</span>
+          </Link>
+        </div>
+
+        {/* User info */}
+        <div className="px-4 py-4 border-b border-gray-100">
+          <div className="flex items-center gap-3 rounded-2xl bg-gray-50 p-3">
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-secondary to-teal-600 text-white font-bold text-base shadow-sm">
+              {client.name.charAt(0).toUpperCase()}
+            </div>
+            <div className="min-w-0">
+              <p className="font-bold text-sm text-gray-900 truncate">{client.name.split(" ")[0]}</p>
+              <p className="text-xs text-gray-400 truncate">{client.email}</p>
+            </div>
           </div>
         </div>
-      </header>
 
-      {/* Tab Navigation */}
-      <div className="sticky top-[57px] z-10 border-b border-gray-100 bg-white">
-        <div className="mx-auto max-w-2xl flex">
+        {/* Nav */}
+        <nav className="flex-1 px-3 py-4 space-y-0.5 overflow-y-auto">
           {tabs.map((tab) => (
             <button
               key={tab.id}
               onClick={() => setActiveTab(tab.id)}
-              className={`flex flex-1 items-center justify-center gap-1.5 px-4 py-3 text-sm font-medium transition-colors border-b-2 ${
+              className={`w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-semibold transition-all duration-150 ${
                 activeTab === tab.id
-                  ? "border-secondary text-secondary"
-                  : "border-transparent text-gray-500 hover:text-gray-700"
+                  ? "bg-secondary text-white shadow-md shadow-secondary/25"
+                  : "text-gray-500 hover:bg-gray-50 hover:text-gray-900"
               }`}
             >
               {tab.icon}
-              <span className="hidden sm:inline">{tab.label}</span>
+              {tab.label}
+            </button>
+          ))}
+        </nav>
+
+        {/* Logout */}
+        <div className="px-3 py-4 border-t border-gray-100">
+          <button
+            onClick={handleLogout}
+            className="w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-semibold text-gray-400 hover:bg-red-50 hover:text-red-500 transition-colors"
+          >
+            <LogOut className="h-5 w-5" />
+            Sair da conta
+          </button>
+        </div>
+      </aside>
+
+      {/* ── Main area ── */}
+      <div className="flex-1 flex flex-col min-w-0">
+
+        {/* Mobile header */}
+        <header className="md:hidden sticky top-0 z-20 bg-white border-b border-gray-100 shadow-sm">
+          <div className="flex items-center justify-between px-5 py-4">
+            <div>
+              <p className="text-xs text-gray-400 font-medium">Bem-vindo</p>
+              <p className="font-bold text-gray-900 text-base leading-tight">{client.name.split(" ")[0]}</p>
+            </div>
+            <div className="flex items-center gap-3">
+              <Link href="/" className="flex items-center gap-1.5">
+                <div className="flex h-7 w-7 items-center justify-center rounded-xl bg-secondary/10">
+                  <Zap className="h-3.5 w-3.5 text-secondary" />
+                </div>
+                <span className="font-heading font-bold text-gray-800 text-sm">Bokkai</span>
+              </Link>
+              <button
+                onClick={handleLogout}
+                className="h-9 w-9 flex items-center justify-center rounded-xl border border-gray-200 text-gray-400 hover:bg-red-50 hover:text-red-500 hover:border-red-200 transition-colors"
+              >
+                <LogOut className="h-4 w-4" />
+              </button>
+            </div>
+          </div>
+        </header>
+
+        {/* Desktop page header */}
+        <div className="hidden md:flex items-center justify-between px-8 pt-8 pb-2">
+          <div>
+            <p className="text-sm text-gray-400">Bem-vindo de volta,</p>
+            <h1 className="font-bold text-2xl text-gray-900">{tabTitles[activeTab]}</h1>
+          </div>
+        </div>
+
+        {/* Content */}
+        <main className="flex-1 px-4 md:px-8 pt-5 pb-28 md:pb-10">
+          <FadeIn key={activeTab}>
+            <h2 className="md:hidden font-bold text-gray-900 text-xl mb-5">{tabTitles[activeTab]}</h2>
+            {activeTab === "upcoming"  && <UpcomingTab clientId={client.id} />}
+            {activeTab === "history"   && <HistoryTab initialReviewAppointmentId={reviewAppointmentId} onReviewModalClosed={() => router.replace("/client/dashboard")} />}
+            {activeTab === "reviews"   && <ReviewsTab />}
+            {activeTab === "recent"    && <RecentStoresTab />}
+            {activeTab === "profile"   && <ProfileTab client={client} onUpdated={setClient} />}
+          </FadeIn>
+        </main>
+      </div>
+
+      {/* ── Mobile bottom navigation ── */}
+      <nav className="md:hidden fixed bottom-0 left-0 right-0 z-30 bg-white border-t border-gray-100 shadow-[0_-4px_24px_rgba(0,0,0,0.07)]">
+        <div className="flex max-w-lg mx-auto px-2 py-1">
+          {tabs.map((tab) => (
+            <button
+              key={tab.id}
+              onClick={() => setActiveTab(tab.id)}
+              className="flex flex-1 flex-col items-center gap-1 py-2 transition-colors"
+            >
+              <div className={`flex h-9 w-9 items-center justify-center rounded-2xl transition-all duration-200 ${
+                activeTab === tab.id
+                  ? "bg-secondary text-white shadow-lg shadow-secondary/30 scale-110"
+                  : "text-gray-400"
+              }`}>
+                {tab.icon}
+              </div>
+              <span className={`text-[10px] font-bold leading-none ${activeTab === tab.id ? "text-secondary" : "text-gray-400"}`}>
+                {tab.label}
+              </span>
             </button>
           ))}
         </div>
-      </div>
-
-      {/* Content */}
-      <main className="mx-auto max-w-2xl px-4 py-6">
-        <FadeIn key={activeTab}>
-          {activeTab === "upcoming" && (
-            <div>
-              <h2 className="mb-4 font-heading text-lg font-semibold text-foreground">
-                Próximos agendamentos
-              </h2>
-              <UpcomingTab clientId={client.id} />
-            </div>
-          )}
-
-          {activeTab === "history" && (
-            <div>
-              <h2 className="mb-4 font-heading text-lg font-semibold text-foreground">
-                Histórico de agendamentos
-              </h2>
-              <HistoryTab
-                initialReviewAppointmentId={reviewAppointmentId}
-                onReviewModalClosed={() => {
-                  // Remove ?review= from URL after modal is closed
-                  router.replace("/client/dashboard");
-                }}
-              />
-            </div>
-          )}
-
-          {activeTab === "reviews" && (
-            <div>
-              <h2 className="mb-4 font-heading text-lg font-semibold text-foreground">
-                Minhas Avaliações
-              </h2>
-              <ReviewsTab />
-            </div>
-          )}
-
-          {activeTab === "recent" && (
-            <div>
-              <h2 className="mb-4 font-heading text-lg font-semibold text-foreground">
-                Lojas Recentes
-              </h2>
-              <RecentStoresTab />
-            </div>
-          )}
-
-          {activeTab === "profile" && (
-            <div>
-              <h2 className="mb-4 font-heading text-lg font-semibold text-foreground">
-                Meus dados
-              </h2>
-              <ProfileTab client={client} onUpdated={setClient} />
-            </div>
-          )}
-        </FadeIn>
-      </main>
+      </nav>
     </div>
   );
 }
 
 export default function ClientDashboardPage() {
   return (
-    <Suspense
-      fallback={
-        <div className="min-h-screen bg-background flex items-center justify-center">
-          <div className="flex flex-col items-center gap-3">
-            <svg className="h-8 w-8 animate-spin text-secondary" viewBox="0 0 24 24" fill="none">
-              <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
-              <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
-            </svg>
-            <p className="text-sm text-gray-500">Carregando...</p>
-          </div>
-        </div>
-      }
-    >
+    <Suspense fallback={
+      <div className="min-h-screen bg-gray-50 flex items-center justify-center">
+        <Zap className="h-8 w-8 text-secondary animate-pulse" />
+      </div>
+    }>
       <ClientDashboardContent />
     </Suspense>
   );

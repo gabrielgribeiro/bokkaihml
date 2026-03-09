@@ -4,12 +4,12 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { formatCurrency, formatPhone } from "@/lib/utils";
 import { APP_URL } from "@/lib/constants";
-import { generateAppointmentReminderLink } from "@/lib/whatsapp";
 import { NewAppointmentModal } from "@/components/appointments/NewAppointmentModal";
+import { ClientRatingModal } from "@/components/appointments/ClientRatingModal";
+import { DateInputBR } from "@/components/ui/date-input-br";
 import {
   MoreVertical,
   Eye,
-  MessageCircle,
   CheckCircle2,
   CalendarClock,
   XCircle,
@@ -18,6 +18,8 @@ import {
   Plus,
   ChevronLeft,
   ChevronRight,
+  Car,
+  Home,
 } from "lucide-react";
 
 // ── Types ─────────────────────────────────────────────────────────────────────
@@ -46,6 +48,8 @@ interface AppointmentItem {
   end_time: string;
   status: AppointmentStatus;
   notes?: string | null;
+  service_mode?: string | null;
+  client_address?: string | null;
   cancelled_at?: string | null;
   cancellation_reason?: string | null;
   created_at: string;
@@ -67,6 +71,7 @@ interface ServiceOption {
   id: string;
   name: string;
   duration_minutes?: number;
+  active?: boolean;
 }
 
 // ── Status Badge ──────────────────────────────────────────────────────────────
@@ -216,20 +221,18 @@ function AppointmentFilters({
       <div className="flex flex-wrap items-center gap-3 rounded-2xl border border-gray-100 bg-white p-4 shadow-sm">
         <div className="flex items-center gap-2">
           <label className="text-xs font-medium text-gray-500">De</label>
-          <input
-            type="date"
+          <DateInputBR
             value={filters.date_from}
-            onChange={(e) => onChange({ date_from: e.target.value })}
-            className="rounded-md border border-gray-300 px-2 py-1.5 text-sm focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary"
+            onChange={(val) => onChange({ date_from: val })}
+            className="w-28 rounded-md border border-gray-300 px-2 py-1.5 text-sm focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary"
           />
         </div>
         <div className="flex items-center gap-2">
           <label className="text-xs font-medium text-gray-500">Até</label>
-          <input
-            type="date"
+          <DateInputBR
             value={filters.date_to}
-            onChange={(e) => onChange({ date_to: e.target.value })}
-            className="rounded-md border border-gray-300 px-2 py-1.5 text-sm focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary"
+            onChange={(val) => onChange({ date_to: val })}
+            className="w-28 rounded-md border border-gray-300 px-2 py-1.5 text-sm focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary"
           />
         </div>
         <select
@@ -467,22 +470,6 @@ function AppointmentTable({
                 },
               ];
 
-              if (client?.phone) {
-                actions.push({
-                  label: "WhatsApp",
-                  icon: <MessageCircle className="h-4 w-4" />,
-                  href: generateAppointmentReminderLink({
-                    clientPhone: client.phone,
-                    clientName: client.name ?? "",
-                    serviceName: service?.name ?? "",
-                    date: formatAppointmentDate(appt.date),
-                    time: appt.start_time.slice(0, 5),
-                    businessName,
-                  }),
-                  color: "text-[#25D366]",
-                });
-              }
-
               if (isPending) {
                 actions.push(
                   {
@@ -535,7 +522,19 @@ function AppointmentTable({
                     {client?.name ?? "—"}
                   </td>
                   <td className="px-6 py-4 text-gray-600">
-                    {service?.name ?? "—"}
+                    <span className="flex items-center gap-1.5">
+                      {appt.service_mode === "domicilio" && (
+                        <span title="A domicílio">
+                          <Car className="h-3.5 w-3.5 shrink-0 text-amber-500" />
+                        </span>
+                      )}
+                      {appt.service_mode === "presencial" && (
+                        <span title="Presencial">
+                          <Home className="h-3.5 w-3.5 shrink-0 text-blue-400" />
+                        </span>
+                      )}
+                      {service?.name ?? "—"}
+                    </span>
                   </td>
                   <td className="px-6 py-4 text-gray-600">
                     {service?.price_cents != null
@@ -575,7 +574,17 @@ function AppointmentTable({
                   <p className="font-medium text-foreground">
                     {client?.name ?? "—"}
                   </p>
-                  <p className="mt-0.5 text-sm text-gray-500">
+                  <p className="mt-0.5 flex items-center gap-1 text-sm text-gray-500">
+                    {appt.service_mode === "domicilio" && (
+                      <span title="A domicílio">
+                        <Car className="h-3.5 w-3.5 shrink-0 text-amber-500" />
+                      </span>
+                    )}
+                    {appt.service_mode === "presencial" && (
+                      <span title="Presencial">
+                        <Home className="h-3.5 w-3.5 shrink-0 text-blue-400" />
+                      </span>
+                    )}
                     {service?.name ?? "—"}
                   </p>
                   <p className="mt-1 text-sm text-gray-600">
@@ -598,24 +607,6 @@ function AppointmentTable({
                   <Eye className="h-3.5 w-3.5" />
                   Detalhes
                 </button>
-                {client?.phone && (
-                  <a
-                    href={generateAppointmentReminderLink({
-                      clientPhone: client.phone,
-                      clientName: client.name ?? "",
-                      serviceName: service?.name ?? "",
-                      date: formatAppointmentDate(appt.date),
-                      time: appt.start_time.slice(0, 5),
-                      businessName,
-                    })}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1.5 rounded-lg border border-green-200 px-3 py-1.5 text-xs font-medium text-[#25D366] hover:bg-green-50 transition-colors"
-                  >
-                    <MessageCircle className="h-3.5 w-3.5" />
-                    WhatsApp
-                  </a>
-                )}
                 {isPending && (
                   <>
                     <button
@@ -760,6 +751,19 @@ function AppointmentDetailModal({
     { label: "Telefone", value: formatPhone(client?.phone) || "Não informado" },
     { label: "Serviço", value: service?.name },
     {
+      label: "Tipo de atendimento",
+      value:
+        appointment.service_mode === "domicilio"
+          ? "A domicílio"
+          : appointment.service_mode === "presencial"
+          ? "Presencial"
+          : appointment.service_mode ?? undefined,
+    },
+    {
+      label: "Endereço do cliente",
+      value: appointment.client_address ?? undefined,
+    },
+    {
       label: "Duração",
       value: service?.duration_minutes
         ? `${service.duration_minutes} minutos`
@@ -828,26 +832,9 @@ function AppointmentDetailModal({
           </dl>
         </div>
         <div className="flex justify-between items-center border-t px-6 py-4">
-          <div>
-            {client?.phone && (
-              <a
-                href={generateAppointmentReminderLink({
-                  clientPhone: client.phone,
-                  clientName: client.name ?? "",
-                  serviceName: service?.name ?? "",
-                  date: formatAppointmentDate(appointment.date),
-                  time: appointment.start_time.slice(0, 5),
-                  businessName,
-                })}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex items-center gap-1.5 rounded-md px-3 py-2 text-sm font-medium text-white hover:opacity-90"
-                style={{ backgroundColor: "#25D366" }}
-              >
-                📱 Enviar lembrete por WhatsApp
-              </a>
-            )}
-          </div>
+          <p className="text-xs text-gray-400">
+            Lembretes são enviados automaticamente por e-mail.
+          </p>
           <button
             onClick={onClose}
             className="rounded-md border border-gray-300 px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50"
@@ -905,7 +892,10 @@ function RescheduleModal({
       .then((r) => r.json())
       .then((data) => {
         if (!cancelled) {
-          setSlots(data.slots ?? []);
+          // API returns string[], convert to {time, available} objects
+          setSlots(
+            (data.slots ?? []).map((t: string) => ({ time: t, available: true }))
+          );
         }
       })
       .finally(() => {
@@ -944,11 +934,10 @@ function RescheduleModal({
             <label className="block text-sm font-medium text-gray-700 mb-1">
               Nova data
             </label>
-            <input
-              type="date"
+            <DateInputBR
               min={today}
               value={selectedDate}
-              onChange={(e) => setSelectedDate(e.target.value)}
+              onChange={(val) => { setSelectedDate(val); setSelectedTime(""); }}
               className="w-full rounded-md border border-gray-300 px-3 py-2 text-sm focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary"
             />
           </div>
@@ -1088,9 +1077,10 @@ interface DayTimelineProps {
   onCancel: (appt: AppointmentItem) => void;
   onReschedule: (appt: AppointmentItem) => void;
   onView: (appt: AppointmentItem) => void;
+  refreshKey?: number;
 }
 
-function DayTimeline({ onConfirm, onCancel, onReschedule, onView }: DayTimelineProps) {
+function DayTimeline({ onConfirm, onCancel, onReschedule, onView, refreshKey = 0 }: DayTimelineProps) {
   const todayStr = new Date().toLocaleDateString("en-CA", {
     timeZone: "America/Sao_Paulo",
   });
@@ -1121,7 +1111,7 @@ function DayTimeline({ onConfirm, onCancel, onReschedule, onView }: DayTimelineP
         if (!cancelled) setLoading(false);
       });
     return () => { cancelled = true; };
-  }, [selectedDate]);
+  }, [selectedDate, refreshKey]);
 
   // Fetch appointments for current calendar month for dot indicators
   useEffect(() => {
@@ -1303,7 +1293,13 @@ function DayTimeline({ onConfirm, onCancel, onReschedule, onView }: DayTimelineP
                               <p className="font-medium text-foreground truncate">
                                 {appt.start_time.slice(0, 5)} — {client?.name ?? "—"}
                               </p>
-                              <p className="text-xs text-gray-500 truncate">
+                              <p className="flex items-center gap-1 text-xs text-gray-500 truncate">
+                                {appt.service_mode === "domicilio" && (
+                                  <span title="A domicílio"><Car className="h-3 w-3 shrink-0 text-amber-500" /></span>
+                                )}
+                                {appt.service_mode === "presencial" && (
+                                  <span title="Presencial"><Home className="h-3 w-3 shrink-0 text-blue-400" /></span>
+                                )}
                                 {service?.name ?? "—"}
                               </p>
                             </div>
@@ -1389,7 +1385,9 @@ export default function AppointmentsPage() {
     useState<AppointmentItem | null>(null);
   const [reschedulingAppointment, setReschedulingAppointment] =
     useState<AppointmentItem | null>(null);
+  const [ratingAppt, setRatingAppt] = useState<AppointmentItem | null>(null);
   const [actionLoading, setActionLoading] = useState(false);
+  const [timelineRefreshKey, setTimelineRefreshKey] = useState(0);
   const [showNewModal, setShowNewModal] = useState(false);
   const [viewMode, setViewMode] = useState<"list" | "timeline">("list");
 
@@ -1483,6 +1481,7 @@ export default function AppointmentsPage() {
         return;
       }
       toast.success("Agendamento confirmado!");
+      setTimelineRefreshKey((k) => k + 1);
       await fetchAppointments(filters, offset);
       fetch("/api/appointments/stats")
         .then((r) => r.json())
@@ -1494,20 +1493,27 @@ export default function AppointmentsPage() {
     }
   }
 
-  async function handleComplete(appt: AppointmentItem) {
+  function handleComplete(appt: AppointmentItem) {
+    setRatingAppt(appt);
+  }
+
+  async function handleSubmitRating(appt: AppointmentItem, rating: number | null) {
     setActionLoading(true);
     try {
       const res = await fetch(`/api/appointments/${appt.id}/complete`, {
         method: "PATCH",
+        headers: rating ? { "Content-Type": "application/json" } : {},
+        body: rating ? JSON.stringify({ client_rating: rating }) : undefined,
       });
       const json = await res.json();
       if (!res.ok) {
         toast.error(json.error ?? "Erro ao concluir agendamento.");
         return;
       }
+      setRatingAppt(null);
       toast.success("Agendamento marcado como concluído!");
+      setTimelineRefreshKey((k) => k + 1);
       await fetchAppointments(filters, offset);
-      // Refresh stats
       fetch("/api/appointments/stats")
         .then((r) => r.json())
         .then((s) => {
@@ -1537,6 +1543,7 @@ export default function AppointmentsPage() {
       }
       setCancelingAppointment(null);
       toast.success("Agendamento cancelado.");
+      setTimelineRefreshKey((k) => k + 1);
       await fetchAppointments(filters, offset);
       fetch("/api/appointments/stats")
         .then((r) => r.json())
@@ -1567,6 +1574,7 @@ export default function AppointmentsPage() {
       }
       setReschedulingAppointment(null);
       toast.success("Agendamento reagendado e confirmado!");
+      setTimelineRefreshKey((k) => k + 1);
       await fetchAppointments(filters, offset);
       fetch("/api/appointments/stats")
         .then((r) => r.json())
@@ -1592,6 +1600,7 @@ export default function AppointmentsPage() {
         return;
       }
       toast.success("Agendamento marcado como indisponível.");
+      setTimelineRefreshKey((k) => k + 1);
       await fetchAppointments(filters, offset);
       fetch("/api/appointments/stats")
         .then((r) => r.json())
@@ -1678,6 +1687,7 @@ export default function AppointmentsPage() {
             onCancel={setCancelingAppointment}
             onReschedule={setReschedulingAppointment}
             onView={setViewingAppointment}
+            refreshKey={timelineRefreshKey}
           />
         )}
       </div>
@@ -1708,10 +1718,20 @@ export default function AppointmentsPage() {
         />
       )}
 
+      {ratingAppt && (
+        <ClientRatingModal
+          appointment={ratingAppt}
+          onConfirm={(rating) => handleSubmitRating(ratingAppt, rating)}
+          onSkip={() => handleSubmitRating(ratingAppt, null)}
+          onClose={() => setRatingAppt(null)}
+          loading={actionLoading}
+        />
+      )}
+
       {showNewModal && professionalId && (
         <NewAppointmentModal
           professionalId={professionalId}
-          services={services.map((s) => ({
+          services={services.filter((s) => s.active !== false).map((s) => ({
             id: s.id,
             name: s.name,
             duration_minutes: s.duration_minutes ?? 30,

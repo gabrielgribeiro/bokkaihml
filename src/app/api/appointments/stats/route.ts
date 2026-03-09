@@ -42,34 +42,34 @@ export async function GET() {
       supabase
         .from("appointments")
         .select("id", { count: "exact", head: true })
-        .eq("professional_id", user.id)
+        .or(`professional_id.eq.${user.id},store_id.eq.${user.id}`)
         .eq("date", todayStr)
         .neq("status", "cancelled"),
       supabase
         .from("appointments")
         .select("id", { count: "exact", head: true })
-        .eq("professional_id", user.id)
+        .or(`professional_id.eq.${user.id},store_id.eq.${user.id}`)
         .gte("date", weekStartStr)
         .lte("date", weekEndStr)
         .neq("status", "cancelled"),
       supabase
         .from("appointments")
         .select("id", { count: "exact", head: true })
-        .eq("professional_id", user.id)
+        .or(`professional_id.eq.${user.id},store_id.eq.${user.id}`)
         .gte("date", monthStartStr)
         .lte("date", monthEndStr)
         .neq("status", "cancelled"),
       supabase
         .from("appointments")
         .select("price_cents, service_id, services(price_cents)")
-        .eq("professional_id", user.id)
+        .or(`professional_id.eq.${user.id},store_id.eq.${user.id}`)
         .gte("date", monthStartStr)
         .lte("date", monthEndStr)
         .in("status", ["confirmed", "completed"]),
       supabase
         .from("appointments")
         .select("id", { count: "exact", head: true })
-        .eq("professional_id", user.id)
+        .or(`professional_id.eq.${user.id},store_id.eq.${user.id}`)
         .eq("status", "pending"),
     ]);
 

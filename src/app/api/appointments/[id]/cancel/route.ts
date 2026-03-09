@@ -24,13 +24,14 @@ export async function PATCH(
     const { data: appointment, error: fetchError } = await supabase
       .from("appointments")
       .select(
-        "id, status, date, start_time, end_time, service_id, client_id, services(name), clients(name, email), professionals(name, business_name, slug, email)"
+        "id, status, date, start_time, end_time, service_id, client_id, services!service_id(name), clients!client_id(name, email), professionals!professional_id(name, business_name, slug, email)"
       )
       .eq("id", id)
-      .eq("professional_id", user.id)
+      .or(`professional_id.eq.${user.id},store_id.eq.${user.id}`)
       .single();
 
     if (fetchError || !appointment) {
+      console.error("[cancel] fetchError:", fetchError?.message, "| appointment:", appointment);
       return NextResponse.json(
         { error: "Agendamento não encontrado." },
         { status: 404 }
@@ -59,8 +60,9 @@ export async function PATCH(
       .single();
 
     if (updateError) {
+      console.error("[cancel] updateError:", updateError.message);
       return NextResponse.json(
-        { error: updateError.message },
+        { error: "Erro interno do servidor." },
         { status: 500 }
       );
     }

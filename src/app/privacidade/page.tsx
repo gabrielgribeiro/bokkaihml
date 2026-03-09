@@ -120,7 +120,7 @@ export default function PrivacidadePage() {
                 </li>
                 <li>
                   <strong>Provedores de serviço:</strong> empresas que nos auxiliam na operação da
-                  plataforma (hospedagem, envio de e-mails, WhatsApp), sob acordos de
+                  plataforma (hospedagem, envio de e-mails e notificações), sob acordos de
                   confidencialidade
                 </li>
                 <li>

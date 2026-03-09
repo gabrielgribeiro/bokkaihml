@@ -17,6 +17,7 @@ interface AppointmentConfirmedProps {
   time: string;
   durationMinutes: number;
   priceCents: number;
+  showPrice?: boolean;
   professionalName: string;
   businessName: string;
   calendarDataUri: string;
@@ -29,6 +30,7 @@ export default function AppointmentConfirmed({
   time,
   durationMinutes,
   priceCents,
+  showPrice = true,
   professionalName,
   businessName,
 }: AppointmentConfirmedProps) {
@@ -79,7 +81,7 @@ export default function AppointmentConfirmed({
                 </tr>
                 <tr>
                   <td style={labelCellStyle}>Preço</td>
-                  <td style={valueCellStyle}>{price}</td>
+                  <td style={valueCellStyle}>{showPrice ? price : "A consultar"}</td>
                 </tr>
                 <tr>
                   <td style={labelCellStyle}>Profissional</td>

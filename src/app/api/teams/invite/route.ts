@@ -24,22 +24,67 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    // Only owner can invite (single admin per store)
-    const { data: myMembership } = await supabase
+    const adminSupabase = createAdminClient();
+
+    // Look up owner team membership
+    let myMembership: { team_id: string; role: string } | null = null;
+    const { data: existingMembership } = await adminSupabase
       .from("team_members")
       .select("team_id, role")
       .eq("professional_id", user.id)
       .eq("role", "owner")
       .maybeSingle();
 
-    if (!myMembership) {
-      return NextResponse.json(
-        { error: "Apenas o proprietário pode convidar membros." },
-        { status: 403 }
-      );
+    if (existingMembership) {
+      myMembership = existingMembership;
+    } else {
+      // Auto-create team for this owner on first invite
+      const { data: professional } = await adminSupabase
+        .from("professionals")
+        .select("name, business_name, slug")
+        .eq("id", user.id)
+        .single();
+
+      if (!professional) {
+        return NextResponse.json(
+          { error: "Apenas profissionais podem convidar membros." },
+          { status: 403 }
+        );
+      }
+
+      const baseName = professional.business_name ?? professional.name ?? "Loja";
+      const baseSlug = professional.slug ?? user.id.substring(0, 8);
+      const teamName = `${baseName} Equipe`;
+      const teamSlug = `${baseSlug}-equipe-${Date.now()}`;
+
+      const { data: newTeam, error: teamError } = await adminSupabase
+        .from("teams")
+        .insert({ name: teamName, slug: teamSlug, owner_id: user.id })
+        .select()
+        .single();
+
+      if (teamError || !newTeam) {
+        return NextResponse.json(
+          { error: "Erro ao criar equipe." },
+          { status: 500 }
+        );
+      }
+
+      await adminSupabase.from("team_members").insert({
+        team_id: newTeam.id,
+        professional_id: user.id,
+        role: "owner",
+        invited_at: new Date().toISOString(),
+        accepted_at: new Date().toISOString(),
+      });
+
+      myMembership = { team_id: newTeam.id, role: "owner" };
     }
 
-    const adminSupabase = createAdminClient();
+    // myMembership is guaranteed to be set here (or we returned early)
+    if (!myMembership) {
+      return NextResponse.json({ error: "Erro ao configurar equipe." }, { status: 500 });
+    }
 
     // Get team name + inviter name for email
     const [{ data: team }, { data: inviter }] = await Promise.all([
@@ -114,15 +159,18 @@ export async function POST(request: NextRequest) {
       .single();
 
     if (error) {
-      return NextResponse.json({ error: error.message }, { status: 500 });
+      console.error("[invite] insertError:", error);
+      return NextResponse.json({ error: "Erro ao criar convite." }, { status: 500 });
     }
 
-    // Send invite email
-    await sendTeamInviteEmail({
+    // Fire-and-forget: send invite email (invite row is already created; don't fail on email error)
+    sendTeamInviteEmail({
       email,
       teamName: team?.name ?? "Equipe",
       inviterName: inviter?.name ?? "Um profissional",
       inviteToken,
+    }).catch((err) => {
+      console.error("[email] Falha ao enviar convite:", err);
     });
 
     return NextResponse.json({ member }, { status: 201 });

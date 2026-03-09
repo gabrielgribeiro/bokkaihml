@@ -68,7 +68,7 @@ export async function middleware(request: NextRequest) {
         const ip = getClientIp(request);
         let options: RateLimitOptions = RATE_LIMITS.api;
 
-        if (pathname.startsWith("/api/auth/")) {
+        if (pathname.startsWith("/api/auth/") || pathname.startsWith("/api/client/login") || pathname.startsWith("/api/client/register") || pathname.startsWith("/api/client/forgot-password") || pathname.startsWith("/api/client/reset-password")) {
           options = RATE_LIMITS.auth;
         } else if (
           pathname === "/api/appointments" &&

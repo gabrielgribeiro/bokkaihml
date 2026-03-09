@@ -24,7 +24,7 @@ export async function GET(request: NextRequest) {
   const { data: appointments, error } = await supabase
     .from("appointments")
     .select(
-      "id, date, start_time, clients(name, email), services(name), professionals(name, email, business_name, slug, phone, location)"
+      "id, date, start_time, clients(name, email), services(name), professionals(name, email, business_name, slug, address)"
     )
     .eq("status", "confirmed")
     .is("reminder_sent_at", null)
@@ -71,8 +71,7 @@ export async function GET(request: NextRequest) {
         professionalName: professional.name,
         businessName: professional.business_name,
         professionalSlug: professional.slug,
-        location: professional.location ?? null,
-        professionalPhone: professional.phone ?? null,
+        location: professional.address ?? null,
       });
 
       // Mark reminder as sent

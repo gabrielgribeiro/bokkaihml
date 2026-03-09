@@ -1,3 +1,4 @@
+import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 import { NextRequest, NextResponse } from "next/server";
 import { calculateSlots } from "@/lib/slots";
@@ -44,10 +45,10 @@ export async function GET(request: NextRequest) {
     let query = supabase
       .from("appointments")
       .select(
-        "id, professional_id, date, start_time, end_time, status, notes, cancelled_at, cancellation_reason, created_at, service_id, client_id, services(id, name, price_cents, duration_minutes), clients(id, name, email, phone)",
+        "id, professional_id, store_id, date, start_time, end_time, status, notes, service_mode, client_address, cancelled_at, cancellation_reason, created_at, service_id, client_id, services(id, name, price_cents, duration_minutes), clients(id, name, email, phone), professionals!professional_id(id, name)",
         { count: "exact" }
       )
-      .eq("professional_id", user.id);
+      .or(`professional_id.eq.${user.id},store_id.eq.${user.id}`);
 
     // Status filter
     if (status === "pending") {
@@ -90,7 +91,8 @@ export async function GET(request: NextRequest) {
     const { data, error, count } = await query;
 
     if (error) {
-      return NextResponse.json({ error: error.message }, { status: 500 });
+      console.error("[appointments GET] error:", error.message);
+      return NextResponse.json({ error: "Erro interno do servidor." }, { status: 500 });
     }
 
     return NextResponse.json({ appointments: data ?? [], total: count ?? 0 });
@@ -105,9 +107,12 @@ export async function GET(request: NextRequest) {
 export async function POST(request: NextRequest) {
   try {
     const supabase = await createClient();
+    const adminClient = createAdminClient();
 
     const {
       professional_id,
+      store_professional_id,
+      assigned_professional_id,
       service_id,
       date,
       start_time,
@@ -119,8 +124,13 @@ export async function POST(request: NextRequest) {
       client_address,
     } = await request.json();
 
+    // store_professional_id = the store owner; assigned_professional_id = who performs the service
+    // Support legacy field: if store_professional_id not provided, fall back to professional_id
+    const storeId: string = store_professional_id ?? professional_id;
+    const assignedId: string = assigned_professional_id ?? professional_id;
+
     if (
-      !professional_id ||
+      !storeId ||
       !service_id ||
       !date ||
       !start_time ||
@@ -133,19 +143,26 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const [{ data: service }, { data: professional }] = await Promise.all([
+    const [{ data: service }, { data: professional }, { data: assignedProfessional }] = await Promise.all([
       supabase
         .from("services")
         .select("*")
         .eq("id", service_id)
-        .eq("professional_id", professional_id)
+        .eq("professional_id", storeId)
         .eq("active", true)
         .single(),
       supabase
         .from("professionals")
         .select("slot_interval_minutes, email, name, business_name, slug, address")
-        .eq("id", professional_id)
+        .eq("id", storeId)
         .single(),
+      assignedId !== storeId
+        ? supabase
+            .from("professionals")
+            .select("slot_interval_minutes")
+            .eq("id", assignedId)
+            .single()
+        : Promise.resolve({ data: null, error: null }),
     ]);
 
     if (!service) {
@@ -171,6 +188,9 @@ export async function POST(request: NextRequest) {
     const [year, month, day] = date.split("-").map(Number);
     const dayOfWeek = new Date(year, month - 1, day).getDay();
 
+    const slotIntervalMinutes =
+      (assignedProfessional?.slot_interval_minutes ?? professional?.slot_interval_minutes) ?? 30;
+
     const [
       { data: availability },
       { data: appointments },
@@ -179,26 +199,26 @@ export async function POST(request: NextRequest) {
       supabase
         .from("availability")
         .select("*")
-        .eq("professional_id", professional_id)
+        .eq("professional_id", assignedId)
         .eq("day_of_week", dayOfWeek)
         .maybeSingle(),
       supabase
         .from("appointments")
         .select("start_time, end_time")
-        .eq("professional_id", professional_id)
+        .eq("professional_id", assignedId)
         .eq("date", date)
         .neq("status", "cancelled"),
       supabase
         .from("blocked_dates")
         .select("date")
-        .eq("professional_id", professional_id),
+        .eq("professional_id", assignedId),
     ]);
 
     const availableSlots = calculateSlots({
       date,
       serviceDurationMinutes: service.duration_minutes,
       availability: availability ?? null,
-      slotIntervalMinutes: professional.slot_interval_minutes,
+      slotIntervalMinutes,
       existingAppointments: appointments ?? [],
       blockedDates: (blockedDates ?? []).map((b: { date: string }) => b.date),
     });
@@ -214,28 +234,53 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    // Upsert client by email
-    const { data: client, error: clientError } = await supabase
+    // Lookup client by email; insert only if not found (never overwrite existing data)
+    const { data: existingClient, error: lookupError } = await adminClient
       .from("clients")
-      .upsert(
-        { email: client_email, name: client_name, phone: client_phone ?? null },
-        { onConflict: "email" }
-      )
       .select()
-      .single();
+      .eq("email", client_email)
+      .maybeSingle();
 
-    if (clientError || !client) {
+    if (lookupError) {
+      console.error("[appointments] clientLookupError:", lookupError);
       return NextResponse.json(
         { error: "Erro ao registrar cliente." },
         { status: 500 }
       );
     }
 
+    let client;
+    if (existingClient) {
+      // Only fill in fields that are currently null — never overwrite existing name/phone
+      const updates: Record<string, string | null> = {};
+      if (!existingClient.name && client_name) updates.name = client_name;
+      if (!existingClient.phone && client_phone) updates.phone = client_phone;
+      if (Object.keys(updates).length > 0) {
+        await adminClient.from("clients").update(updates).eq("id", existingClient.id);
+      }
+      client = existingClient;
+    } else {
+      const { data: newClient, error: insertError } = await adminClient
+        .from("clients")
+        .insert({ email: client_email, name: client_name, phone: client_phone ?? null })
+        .select()
+        .single();
+      if (insertError || !newClient) {
+        console.error("[appointments] clientInsertError:", insertError);
+        return NextResponse.json(
+          { error: "Erro ao registrar cliente." },
+          { status: 500 }
+        );
+      }
+      client = newClient;
+    }
+
     // Create appointment
-    const { data: appointment, error: apptError } = await supabase
+    const { data: appointment, error: apptError } = await adminClient
       .from("appointments")
       .insert({
-        professional_id,
+        professional_id: assignedId,
+        store_id: storeId,
         service_id,
         client_id: client.id,
         date,
@@ -243,7 +288,6 @@ export async function POST(request: NextRequest) {
         end_time,
         status: "pending",
         notes: notes ?? null,
-        price_cents: service.price_cents,
         service_mode: service_mode || "presencial",
         client_address: client_address || null,
       })
@@ -251,6 +295,7 @@ export async function POST(request: NextRequest) {
       .single();
 
     if (apptError) {
+      console.error("[appointments] apptError:", apptError);
       return NextResponse.json({ error: apptError.message }, { status: 500 });
     }
 
@@ -268,7 +313,8 @@ export async function POST(request: NextRequest) {
     });
 
     return NextResponse.json({ appointment }, { status: 201 });
-  } catch {
+  } catch (err) {
+    console.error("[appointments POST] unexpected error:", err);
     return NextResponse.json(
       { error: "Erro interno do servidor." },
       { status: 500 }

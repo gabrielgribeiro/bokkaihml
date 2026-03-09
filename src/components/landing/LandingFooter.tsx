@@ -86,7 +86,7 @@ export function LandingFooter() {
 
         <div className="border-t border-white/10 pt-8 flex flex-col items-center justify-between gap-3 sm:flex-row">
           <p className="text-sm text-gray-500">
-            © 2026 Bokkai. Todos os direitos reservados.
+            © {new Date().getFullYear()} Bokkai. Todos os direitos reservados.
           </p>
           <p className="inline-flex items-center gap-1 text-sm text-gray-500">
             Feito com <Heart className="h-3.5 w-3.5 text-red-400 fill-red-400" /> no Brasil

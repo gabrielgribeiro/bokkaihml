@@ -22,13 +22,14 @@ export async function PATCH(
     const { data: appointment, error: fetchError } = await supabase
       .from("appointments")
       .select(
-        "id, status, date, start_time, end_time, service_id, client_id, services(id, name, price_cents, duration_minutes), clients(id, name, email, phone), professionals(id, name, business_name, slug, email, address)"
+        "id, status, date, start_time, end_time, service_id, client_id, services!service_id(id, name, price_cents, duration_minutes, show_price), clients!client_id(id, name, email, phone), professionals!professional_id(id, name, business_name, slug, email, address)"
       )
       .eq("id", id)
-      .eq("professional_id", user.id)
+      .or(`professional_id.eq.${user.id},store_id.eq.${user.id}`)
       .single();
 
     if (fetchError || !appointment) {
+      console.error("[confirm] fetchError:", fetchError?.message, "| appointment:", appointment);
       return NextResponse.json(
         { error: "Agendamento não encontrado." },
         { status: 404 }
@@ -50,8 +51,9 @@ export async function PATCH(
       .single();
 
     if (updateError) {
+      console.error("[confirm] updateError:", updateError.message);
       return NextResponse.json(
-        { error: updateError.message },
+        { error: "Erro interno do servidor." },
         { status: 500 }
       );
     }
@@ -82,6 +84,7 @@ export async function PATCH(
         time: `${appointment.start_time.slice(0, 5)} – ${appointment.end_time.slice(0, 5)}`,
         durationMinutes: service.duration_minutes,
         priceCents: service.price_cents,
+        showPrice: (service as { show_price?: boolean }).show_price !== false,
         professionalName: professional.name,
         businessName: professional.business_name,
         appointmentId: id,

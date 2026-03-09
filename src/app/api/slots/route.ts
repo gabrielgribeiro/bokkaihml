@@ -26,7 +26,6 @@ export async function GET(request: NextRequest) {
         .from("services")
         .select("duration_minutes")
         .eq("id", serviceId)
-        .eq("professional_id", professionalId)
         .eq("active", true)
         .single(),
       supabase
@@ -86,7 +85,10 @@ export async function GET(request: NextRequest) {
       blockedDates: (blockedDates ?? []).map((b: { date: string }) => b.date),
     });
 
-    return NextResponse.json({ slots: slots.map((s) => s.time) });
+    return NextResponse.json(
+      { slots: slots.map((s) => s.time) },
+      { headers: { "Cache-Control": "no-store" } }
+    );
   } catch {
     return NextResponse.json(
       { error: "Erro interno do servidor." },

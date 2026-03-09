@@ -40,7 +40,7 @@ async function getDashboardData() {
   const [y, m] = today.split("-").map(Number);
   const monthStartStr = `${y}-${String(m).padStart(2, "0")}-01`;
   const monthEnd = new Date(y, m, 0);
-  const monthEndStr = monthEnd.toLocaleDateString("en-CA");
+  const monthEndStr = monthEnd.toLocaleDateString("en-CA", { timeZone: "America/Sao_Paulo" });
 
   const [
     { data: professional },
@@ -64,7 +64,7 @@ async function getDashboardData() {
       .select(
         "id, date, start_time, services(name, price_cents), clients(name)"
       )
-      .eq("professional_id", user.id)
+      .or(`professional_id.eq.${user.id},store_id.eq.${user.id}`)
       .gte("date", today)
       .neq("status", "cancelled")
       .order("date", { ascending: true })
@@ -73,13 +73,13 @@ async function getDashboardData() {
     supabase
       .from("appointments")
       .select("id", { count: "exact", head: true })
-      .eq("professional_id", user.id)
+      .or(`professional_id.eq.${user.id},store_id.eq.${user.id}`)
       .eq("date", today)
       .neq("status", "cancelled"),
     supabase
       .from("appointments")
       .select("price_cents, service_id, services(price_cents)")
-      .eq("professional_id", user.id)
+      .or(`professional_id.eq.${user.id},store_id.eq.${user.id}`)
       .gte("date", monthStartStr)
       .lte("date", monthEndStr)
       .in("status", ["confirmed", "completed"]),
@@ -113,7 +113,7 @@ async function getDashboardData() {
     const { data: clientIds } = await supabase
       .from("appointments")
       .select("client_id")
-      .eq("professional_id", user.id)
+      .or(`professional_id.eq.${user.id},store_id.eq.${user.id}`)
       .in("status", ["confirmed", "completed"]);
     const unique = new Set((clientIds ?? []).map((a) => a.client_id));
     uniqueClientsServed = unique.size;
@@ -253,7 +253,7 @@ export default async function DashboardPage() {
                   <li key={appt.id} className="flex items-center justify-between gap-4 px-6 py-4 hover:bg-gray-50 transition-colors">
                     <div className="flex items-center gap-3 min-w-0">
                       <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary font-semibold text-sm">
-                        {(client?.name ?? "?")[0].toUpperCase()}
+                        {(client?.name?.charAt(0) ?? "?").toUpperCase()}
                       </div>
                       <div className="min-w-0">
                         <p className="truncate font-medium text-foreground text-sm">{client?.name ?? "—"}</p>
@@ -430,7 +430,7 @@ export default async function DashboardPage() {
                 >
                   <div className="flex items-center gap-3 min-w-0">
                     <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary font-semibold text-sm">
-                      {(client?.name ?? "?")[0].toUpperCase()}
+                      {(client?.name?.charAt(0) ?? "?").toUpperCase()}
                     </div>
                     <div className="min-w-0">
                       <p className="truncate font-medium text-foreground text-sm">

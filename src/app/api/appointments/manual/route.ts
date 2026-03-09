@@ -94,25 +94,62 @@ export async function POST(request: NextRequest) {
     const endTotal = h * 60 + m + service.duration_minutes;
     const end_time = `${Math.floor(endTotal / 60).toString().padStart(2, "0")}:${(endTotal % 60).toString().padStart(2, "0")}`;
 
+    // Check for overlapping appointments on the same day for this professional
+    const { data: overlaps } = await supabase
+      .from("appointments")
+      .select("id")
+      .eq("professional_id", user.id)
+      .eq("date", date)
+      .neq("status", "cancelled")
+      .lt("start_time", end_time)
+      .gt("end_time", start_time);
+
+    if (overlaps && overlaps.length > 0) {
+      return NextResponse.json(
+        { error: "Já existe um agendamento neste horário." },
+        { status: 409 }
+      );
+    }
+
+    // Resolve store_id: team owner ID (for members), or self (for solo professionals)
+    let storeId = user.id;
+    const { data: myMembership } = await supabase
+      .from("team_members")
+      .select("team_id, role")
+      .eq("professional_id", user.id)
+      .eq("role", "member")
+      .maybeSingle();
+
+    if (myMembership?.team_id) {
+      const { data: ownerRow } = await supabase
+        .from("team_members")
+        .select("professional_id")
+        .eq("team_id", myMembership.team_id)
+        .eq("role", "owner")
+        .maybeSingle();
+      if (ownerRow?.professional_id) storeId = ownerRow.professional_id;
+    }
+
     // Insert appointment with status "confirmed"
     const { data: appointment, error: apptError } = await supabase
       .from("appointments")
       .insert({
         professional_id: user.id,
+        store_id: storeId,
         service_id,
         client_id: client.id,
         date,
         start_time,
         end_time,
         status: "confirmed",
-        price_cents: service.price_cents,
       })
       .select()
       .single();
 
     if (apptError || !appointment) {
+      console.error("[manual] apptError:", apptError);
       return NextResponse.json(
-        { error: apptError?.message ?? "Erro ao criar agendamento." },
+        { error: "Erro ao criar agendamento." },
         { status: 500 }
       );
     }
@@ -152,7 +189,8 @@ export async function POST(request: NextRequest) {
     }
 
     return NextResponse.json({ appointment }, { status: 201 });
-  } catch {
+  } catch (err) {
+    console.error("[manual] unexpected error:", err);
     return NextResponse.json(
       { error: "Erro interno do servidor." },
       { status: 500 }

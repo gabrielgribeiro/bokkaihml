@@ -16,7 +16,7 @@ export async function PUT(
     }
 
     const { id } = await params;
-    const { name, duration_minutes, price_cents, active, sort_order, image_url, photos, description, category } =
+    const { name, duration_minutes, price_cents, active, sort_order, image_url, photos, description, category, show_price } =
       await request.json();
 
     if (!name || duration_minutes == null) {
@@ -38,6 +38,7 @@ export async function PUT(
         photos: photos ?? null,
         description: description || null,
         category: category || "geral",
+        show_price: show_price !== false,
       })
       .eq("id", id)
       .eq("professional_id", user.id)
@@ -45,7 +46,8 @@ export async function PUT(
       .single();
 
     if (error) {
-      return NextResponse.json({ error: error.message }, { status: 500 });
+      console.error("[services PUT] error:", error.message);
+      return NextResponse.json({ error: "Erro interno do servidor." }, { status: 500 });
     }
 
     if (!data) {
@@ -87,7 +89,8 @@ export async function DELETE(
       .eq("professional_id", user.id);
 
     if (error) {
-      return NextResponse.json({ error: error.message }, { status: 500 });
+      console.error("[services DELETE] error:", error.message);
+      return NextResponse.json({ error: "Erro interno do servidor." }, { status: 500 });
     }
 
     return NextResponse.json({ success: true });

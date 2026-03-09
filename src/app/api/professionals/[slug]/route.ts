@@ -12,7 +12,7 @@ export async function GET(
     const { data: professional, error } = await supabase
       .from("professionals")
       .select(
-        "id, name, business_name, slug, business_type, description, about, address, phone, logo_url, banner_url, theme_color, instagram, facebook, website, cancellation_policy_minutes, slot_interval_minutes"
+        "id, name, business_name, slug, business_type, description, about, address, phone, logo_url, theme_color, instagram, facebook, website, cancellation_policy_minutes, slot_interval_minutes"
       )
       .eq("slug", slug)
       .single();
@@ -51,12 +51,15 @@ export async function GET(
       (b: { date: string }) => b.date
     );
 
-    return NextResponse.json({
-      professional,
-      services: services ?? [],
-      activeDaysOfWeek,
-      blockedDates: blockedDatesList,
-    });
+    return NextResponse.json(
+      {
+        professional,
+        services: services ?? [],
+        activeDaysOfWeek,
+        blockedDates: blockedDatesList,
+      },
+      { headers: { "Cache-Control": "no-store" } }
+    );
   } catch {
     return NextResponse.json(
       { error: "Erro interno do servidor." },

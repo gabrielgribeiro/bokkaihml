@@ -60,7 +60,7 @@ export default function Sidebar() {
   const isMember = teamRole === "member";
   const navItems = roleLoaded
     ? allNavItems.filter((item) => !isMember || item.memberVisible)
-    : allNavItems;
+    : [];
 
   async function handleLogout() {
     const supabase = createClient();
@@ -142,7 +142,7 @@ export default function Sidebar() {
       </aside>
 
       {/* Mobile header */}
-      <div className="md:hidden fixed top-0 left-0 right-0 z-30 flex items-center justify-between bg-primary px-4 py-3 shadow-md">
+      <div className="md:hidden fixed top-0 left-0 right-0 z-40 flex items-center justify-between bg-primary px-4 py-3 shadow-md">
         <div className="flex items-center gap-2">
           <Zap className="h-4 w-4 text-secondary" />
           <span className="font-heading text-base font-bold text-white">Bokkai</span>
@@ -158,7 +158,7 @@ export default function Sidebar() {
       {/* Mobile overlay */}
       {mobileOpen && (
         <div
-          className="md:hidden fixed inset-0 z-30 bg-black/50 backdrop-blur-sm"
+          className="md:hidden fixed inset-0 z-20 bg-black/50 backdrop-blur-sm"
           onClick={() => setMobileOpen(false)}
         />
       )}

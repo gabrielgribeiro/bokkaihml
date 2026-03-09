@@ -48,7 +48,7 @@ export default function ClientLoginPage() {
   }
 
   return (
-    <div className="w-full max-w-md space-y-6 rounded-2xl border border-white/10 bg-white p-8 shadow-2xl">
+    <div className="w-full max-w-md space-y-6 rounded-2xl border border-gray-100 bg-white p-8 shadow-2xl">
       <div className="text-center">
         <h2 className="font-heading text-2xl font-bold text-foreground">
           Acesse sua conta

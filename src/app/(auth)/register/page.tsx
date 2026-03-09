@@ -5,8 +5,30 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { BUSINESS_TYPES, BUSINESS_TYPE_ICONS } from "@/lib/constants";
-import { User, Mail, Lock, AlertCircle, Building2 } from "lucide-react";
+import { User, Mail, Lock, AlertCircle, Building2, Eye, EyeOff, Check, X } from "lucide-react";
 import { GoogleButton } from "@/components/ui/google-button";
+
+interface PasswordCheck {
+  label: string;
+  ok: boolean;
+}
+
+function getPasswordChecks(password: string): PasswordCheck[] {
+  return [
+    { label: "Mínimo 6 caracteres", ok: password.length >= 6 },
+    { label: "Letra maiúscula (A–Z)", ok: /[A-Z]/.test(password) },
+    { label: "Letra minúscula (a–z)", ok: /[a-z]/.test(password) },
+    { label: "Número (0–9)", ok: /[0-9]/.test(password) },
+    { label: "Caractere especial (!@#$...)", ok: /[^A-Za-z0-9]/.test(password) },
+  ];
+}
+
+function getStrength(checks: PasswordCheck[]): { score: number; label: string; color: string } {
+  const count = checks.filter((c) => c.ok).length;
+  if (count <= 2) return { score: 1, label: "Fraca", color: "bg-red-500" };
+  if (count <= 3) return { score: 2, label: "Moderada", color: "bg-yellow-400" };
+  return { score: 3, label: "Forte", color: "bg-green-500" };
+}
 
 export default function RegisterPage() {
   const router = useRouter();
@@ -19,6 +41,12 @@ export default function RegisterPage() {
   });
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
+  const [showPassword, setShowPassword] = useState(false);
+  const [showConfirm, setShowConfirm] = useState(false);
+  const [passwordTouched, setPasswordTouched] = useState(false);
+
+  const checks = getPasswordChecks(form.password);
+  const strength = getStrength(checks);
 
   function handleChange(
     e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>
@@ -38,8 +66,13 @@ export default function RegisterPage() {
       setError("Informe um e-mail válido.");
       return;
     }
-    if (form.password.length < 6) {
+    const allChecks = getPasswordChecks(form.password);
+    if (!allChecks[0].ok) {
       setError("A senha deve ter pelo menos 6 caracteres.");
+      return;
+    }
+    if (!allChecks.every((c) => c.ok)) {
+      setError("A senha não atende todos os requisitos de segurança.");
       return;
     }
     if (form.password !== form.confirmPassword) {
@@ -69,14 +102,13 @@ export default function RegisterPage() {
       if (authError.message.includes("already registered") || authError.message.includes("User already registered")) {
         setError("Este e-mail já está cadastrado. Faça login.");
       } else if (authError.message.includes("Password should be")) {
-        setError("A senha deve ter pelo menos 6 caracteres.");
+        setError("A senha não atende os requisitos mínimos de segurança.");
       } else {
         setError("Ocorreu um erro ao criar sua conta. Tente novamente.");
       }
       return;
     }
 
-    // Send verification code via Resend
     try {
       await fetch("/api/auth/send-verification", {
         method: "POST",
@@ -84,12 +116,10 @@ export default function RegisterPage() {
         body: JSON.stringify({ email: form.email }),
       });
     } catch {
-      // If verification email fails, still proceed — user can resend later
+      // proceed even if verification email fails
     }
 
-    // Store email for verify page (session may not exist yet)
     sessionStorage.setItem("verify_email", form.email);
-
     router.push("/verify");
     router.refresh();
   }
@@ -122,6 +152,7 @@ export default function RegisterPage() {
       </div>
 
       <form className="space-y-4" onSubmit={handleSubmit}>
+        {/* Nome */}
         <div className="flex flex-col gap-1">
           <label htmlFor="name" className="text-sm font-medium text-foreground">
             Nome completo
@@ -144,6 +175,7 @@ export default function RegisterPage() {
           </div>
         </div>
 
+        {/* E-mail */}
         <div className="flex flex-col gap-1">
           <label htmlFor="email" className="text-sm font-medium text-foreground">
             E-mail
@@ -166,6 +198,7 @@ export default function RegisterPage() {
           </div>
         </div>
 
+        {/* Senha */}
         <div className="flex flex-col gap-1">
           <label htmlFor="password" className="text-sm font-medium text-foreground">
             Senha
@@ -177,18 +210,61 @@ export default function RegisterPage() {
             <input
               id="password"
               name="password"
-              type="password"
+              type={showPassword ? "text" : "password"}
               autoComplete="new-password"
               required
-              minLength={6}
               value={form.password}
               onChange={handleChange}
-              placeholder="Mínimo 6 caracteres"
-              className="h-10 w-full rounded-xl border border-gray-300 bg-white pl-10 pr-3 py-2 text-sm text-foreground transition-all duration-200 placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary"
+              onFocus={() => setPasswordTouched(true)}
+              placeholder="Crie uma senha segura"
+              className="h-10 w-full rounded-xl border border-gray-300 bg-white pl-10 pr-10 py-2 text-sm text-foreground transition-all duration-200 placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary"
             />
+            <button
+              type="button"
+              onClick={() => setShowPassword((p) => !p)}
+              className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 transition-colors"
+              tabIndex={-1}
+            >
+              {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+            </button>
           </div>
+
+          {/* Strength bar */}
+          {passwordTouched && form.password.length > 0 && (
+            <div className="mt-1.5 space-y-2">
+              <div className="flex items-center gap-2">
+                <div className="flex flex-1 gap-1">
+                  {[1, 2, 3].map((seg) => (
+                    <div
+                      key={seg}
+                      className={`h-1.5 flex-1 rounded-full transition-all duration-300 ${
+                        strength.score >= seg ? strength.color : "bg-gray-200"
+                      }`}
+                    />
+                  ))}
+                </div>
+                <span className={`text-xs font-medium ${
+                  strength.score === 1 ? "text-red-500" :
+                  strength.score === 2 ? "text-yellow-500" : "text-green-600"
+                }`}>
+                  {strength.label}
+                </span>
+              </div>
+              <ul className="space-y-1">
+                {checks.map((c) => (
+                  <li key={c.label} className={`flex items-center gap-1.5 text-xs ${c.ok ? "text-green-600" : "text-gray-400"}`}>
+                    {c.ok
+                      ? <Check className="h-3 w-3 shrink-0" />
+                      : <X className="h-3 w-3 shrink-0" />}
+                    {c.label}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
         </div>
 
+        {/* Confirmar senha */}
         <div className="flex flex-col gap-1">
           <label htmlFor="confirmPassword" className="text-sm font-medium text-foreground">
             Confirmar senha
@@ -200,17 +276,33 @@ export default function RegisterPage() {
             <input
               id="confirmPassword"
               name="confirmPassword"
-              type="password"
+              type={showConfirm ? "text" : "password"}
               autoComplete="new-password"
               required
               value={form.confirmPassword}
               onChange={handleChange}
               placeholder="Repita a senha"
-              className="h-10 w-full rounded-xl border border-gray-300 bg-white pl-10 pr-3 py-2 text-sm text-foreground transition-all duration-200 placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary"
+              className={`h-10 w-full rounded-xl border bg-white pl-10 pr-10 py-2 text-sm text-foreground transition-all duration-200 placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary ${
+                form.confirmPassword && form.confirmPassword !== form.password
+                  ? "border-red-300"
+                  : "border-gray-300"
+              }`}
             />
+            <button
+              type="button"
+              onClick={() => setShowConfirm((p) => !p)}
+              className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 transition-colors"
+              tabIndex={-1}
+            >
+              {showConfirm ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+            </button>
           </div>
+          {form.confirmPassword && form.confirmPassword !== form.password && (
+            <p className="text-xs text-red-500 mt-0.5">As senhas não coincidem.</p>
+          )}
         </div>
 
+        {/* Tipo de negócio */}
         <div className="flex flex-col gap-1">
           <label className="text-sm font-medium text-foreground">
             Tipo de negócio

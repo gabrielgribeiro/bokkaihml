@@ -31,6 +31,7 @@ export async function sendAppointmentConfirmationToClient(data: {
   time: string;
   durationMinutes: number;
   priceCents: number;
+  showPrice?: boolean;
   professionalName: string;
   businessName: string;
   appointmentId: string;
@@ -59,6 +60,7 @@ export async function sendAppointmentConfirmationToClient(data: {
       time: data.time,
       durationMinutes: data.durationMinutes,
       priceCents: data.priceCents,
+      showPrice: data.showPrice !== false,
       professionalName: data.professionalName,
       businessName: data.businessName,
       calendarDataUri: "",
@@ -158,7 +160,6 @@ export async function sendAppointmentReminder(data: {
   businessName: string;
   professionalSlug: string;
   location?: string | null;
-  professionalPhone?: string | null;
 }): Promise<void> {
   const resend = getResendClient();
   if (!resend) return;
@@ -174,7 +175,6 @@ export async function sendAppointmentReminder(data: {
       professionalName: data.professionalName,
       businessName: data.businessName,
       location: data.location,
-      professionalPhone: formatPhone(data.professionalPhone) || data.professionalPhone,
       clientDashboardUrl,
     })
   );

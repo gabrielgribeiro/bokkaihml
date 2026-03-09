@@ -1,11 +1,13 @@
 "use client";
 
 import { useState, useCallback, useEffect } from "react";
+import Link from "next/link";
 import Image from "next/image";
 import { formatCurrency, formatPhone } from "@/lib/utils";
 import { BUSINESS_TYPES, TIMEZONE, MAX_BOOKING_MONTHS_AHEAD, SERVICE_MODES, SERVICE_MODE_ICONS } from "@/lib/constants";
 import { createClient as createSupabaseClient } from "@/lib/supabase/client";
 import { Star, User, ChevronDown, ChevronLeft, ChevronRight, ArrowRight, Eye, EyeOff, MapPin, Phone, Instagram, ThumbsUp, Globe, Clock, Hourglass, Check, Building2, Home } from "lucide-react";
+import { DateInputBR } from "@/components/ui/date-input-br";
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -19,7 +21,6 @@ interface ProfessionalPublic {
   address?: string;
   phone?: string;
   logo_url?: string;
-  banner_url?: string;
   theme_color?: string;
   instagram?: string;
   facebook?: string;
@@ -34,10 +35,22 @@ interface ServicePublic {
   name: string;
   duration_minutes: number;
   price_cents: number;
+  show_price?: boolean;
   image_url?: string;
   photos?: string[];
   description?: string;
   category?: string;
+}
+
+interface StaffMember {
+  id: string;
+  professional_id: string;
+  professional: {
+    id: string;
+    name: string;
+    slug: string;
+    logo_url: string | null;
+  } | null;
 }
 
 interface BookingWizardProps {
@@ -45,6 +58,7 @@ interface BookingWizardProps {
   services: ServicePublic[];
   activeDaysOfWeek: number[];
   blockedDates: string[];
+  teamMembers?: StaffMember[];
 }
 
 interface ReviewPublic {
@@ -92,28 +106,28 @@ const STEP_LABELS = ["Serviço", "Data", "Horário", "Confirmar"];
 
 function BookingStepper({ step }: { step: number }) {
   return (
-    <div className="flex items-center justify-center gap-1 py-4">
+    <div className="flex items-center justify-center py-6 px-4">
       {STEP_LABELS.map((label, i) => {
         const num = i + 1;
         const isActive = num === step;
         const isDone = num < step;
         return (
           <div key={num} className="flex items-center">
-            <div className="flex flex-col items-center">
+            <div className="flex flex-col items-center gap-1.5">
               <div
-                className={`flex h-8 w-8 items-center justify-center rounded-full text-sm font-bold transition-colors ${
+                className={`flex h-8 w-8 items-center justify-center rounded-full text-xs font-bold transition-all duration-200 ${
                   isDone
-                    ? "bg-secondary text-white"
+                    ? "bg-secondary text-white shadow-sm"
                     : isActive
-                    ? "bg-primary text-white"
-                    : "bg-gray-200 text-gray-400"
+                    ? "bg-primary text-white shadow-md ring-4 ring-primary/15"
+                    : "bg-gray-100 text-gray-400"
                 }`}
               >
-                {isDone ? <Check className="h-4 w-4" /> : num}
+                {isDone ? <Check className="h-3.5 w-3.5" /> : num}
               </div>
               <span
-                className={`mt-1 hidden text-xs sm:block ${
-                  isActive ? "font-semibold text-primary" : "text-gray-400"
+                className={`hidden text-[11px] font-medium sm:block transition-colors ${
+                  isActive ? "text-primary" : isDone ? "text-secondary" : "text-gray-300"
                 }`}
               >
                 {label}
@@ -121,7 +135,7 @@ function BookingStepper({ step }: { step: number }) {
             </div>
             {i < STEP_LABELS.length - 1 && (
               <div
-                className={`mx-1 h-0.5 w-8 sm:w-12 ${
+                className={`mx-2 mb-4 h-0.5 w-8 sm:w-14 rounded-full transition-colors duration-300 ${
                   isDone ? "bg-secondary" : "bg-gray-200"
                 }`}
               />
@@ -170,49 +184,57 @@ function ServiceCard({
   }
 
   return (
-    <div className="w-full rounded-xl border border-gray-200 bg-white text-left shadow-sm transition-all overflow-hidden">
+    <div className={`w-full rounded-2xl border bg-white text-left transition-all duration-200 overflow-hidden ${
+      expanded ? "border-primary/20 shadow-lg" : "border-gray-200 shadow-sm hover:shadow-md hover:border-gray-300"
+    }`}>
       {/* Collapsed summary — always visible */}
       <button
         type="button"
         onClick={() => hasDetails ? setExpanded((v) => !v) : onSelect()}
-        className="w-full text-left transition-colors hover:bg-gray-50"
+        className="w-full text-left group"
       >
         <div className="flex items-stretch">
           {service.image_url && !expanded ? (
-            <div className="relative w-24 shrink-0">
+            <div className="relative w-20 md:w-28 shrink-0 overflow-hidden">
               <Image
                 src={service.image_url}
                 alt={service.name}
                 fill
-                className="object-cover"
-                sizes="96px"
+                className="object-cover transition-transform duration-300 group-hover:scale-105"
+                sizes="112px"
               />
             </div>
           ) : null}
-          <div className="flex-1 p-4">
+          <div className="flex-1 p-4 md:p-5">
             <div className="flex items-start justify-between gap-3">
               <div className="min-w-0">
                 <div className="flex items-center gap-2 flex-wrap">
-                  <p className="font-semibold text-foreground">{service.name}</p>
+                  <p className="font-semibold text-foreground leading-snug">{service.name}</p>
                   {service.category && service.category !== "geral" && (
-                    <span className="inline-flex items-center rounded-full bg-blue-50 px-2 py-0.5 text-xs font-medium text-blue-600">
+                    <span className="inline-flex items-center rounded-full bg-primary/8 px-2 py-0.5 text-xs font-medium text-primary/70">
                       {categoryLabels[service.category] ?? service.category}
                     </span>
                   )}
                 </div>
                 {!expanded && service.description && (
-                  <p className="mt-1 text-xs text-gray-500 line-clamp-2">{service.description}</p>
+                  <p className="mt-1 text-xs text-gray-400 line-clamp-2 leading-relaxed">{service.description}</p>
                 )}
-                <p className="mt-1.5 flex items-center gap-1 text-sm text-gray-500">
-                  <Clock className="h-3.5 w-3.5" /> {formatDuration(service.duration_minutes)}
-                </p>
+                <div className="mt-2 flex items-center gap-1 text-xs text-gray-400">
+                  <Clock className="h-3 w-3" /> {formatDuration(service.duration_minutes)}
+                </div>
               </div>
-              <div className="flex flex-col items-end gap-1 shrink-0">
-                <span className="text-lg font-bold text-secondary">
-                  {formatCurrency(service.price_cents)}
+              <div className="flex flex-col items-end gap-1.5 shrink-0">
+                <span className="text-base font-bold text-secondary leading-tight">
+                  {service.show_price === false ? (
+                    <span className="text-sm font-medium text-gray-400 italic">A consultar</span>
+                  ) : (
+                    formatCurrency(service.price_cents)
+                  )}
                 </span>
-                {hasDetails && (
-                  <ChevronDown className={`h-4 w-4 text-gray-400 transition-transform ${expanded ? "rotate-180" : ""}`} />
+                {!hasDetails ? (
+                  <span className="text-xs rounded-xl bg-secondary/10 text-secondary px-2.5 py-1 font-semibold">Agendar →</span>
+                ) : (
+                  <ChevronDown className={`h-4 w-4 text-gray-300 transition-transform duration-200 ${expanded ? "rotate-180" : ""}`} />
                 )}
               </div>
             </div>
@@ -266,16 +288,16 @@ function ServiceCard({
           )}
 
           {/* Description + CTA */}
-          <div className="px-4 py-3 space-y-3">
+          <div className="px-4 md:px-5 py-4 space-y-4">
             {service.description && (
               <p className="text-sm text-gray-600 leading-relaxed whitespace-pre-line">{service.description}</p>
             )}
             <button
               type="button"
               onClick={onSelect}
-              className="w-full rounded-xl bg-secondary py-2.5 text-sm font-semibold text-white hover:bg-secondary/90 transition-colors"
+              className="w-full rounded-xl bg-primary py-3 text-sm font-bold text-white hover:bg-primary/90 active:scale-[0.98] transition-all shadow-sm"
             >
-              Selecionar serviço
+              Agendar este serviço →
             </button>
           </div>
         </div>
@@ -362,10 +384,10 @@ function BookingCalendar({
         <button
           onClick={prevMonth}
           disabled={isAtMin}
-          className="rounded-lg p-2 text-gray-500 transition-colors hover:bg-gray-100 disabled:cursor-not-allowed disabled:opacity-30"
+          className="flex min-h-[44px] min-w-[44px] items-center justify-center rounded-lg text-gray-500 transition-colors hover:bg-gray-100 disabled:cursor-not-allowed disabled:opacity-30"
           aria-label="Mês anterior"
         >
-          ‹
+          <ChevronLeft className="h-5 w-5" />
         </button>
         <span className="font-semibold text-foreground">
           {MONTH_NAMES[viewMonth - 1]} {viewYear}
@@ -373,10 +395,10 @@ function BookingCalendar({
         <button
           onClick={nextMonth}
           disabled={isAtMax}
-          className="rounded-lg p-2 text-gray-500 transition-colors hover:bg-gray-100 disabled:cursor-not-allowed disabled:opacity-30"
+          className="flex min-h-[44px] min-w-[44px] items-center justify-center rounded-lg text-gray-500 transition-colors hover:bg-gray-100 disabled:cursor-not-allowed disabled:opacity-30"
           aria-label="Próximo mês"
         >
-          ›
+          <ChevronRight className="h-5 w-5" />
         </button>
       </div>
 
@@ -444,12 +466,12 @@ function TimeSlotGrid({
   }
 
   return (
-    <div className="grid grid-cols-3 gap-3 sm:grid-cols-4">
+    <div className="grid grid-cols-3 gap-2.5 sm:grid-cols-4 md:grid-cols-5">
       {slots.map((time) => (
         <button
           key={time}
           onClick={() => onSelect(time)}
-          className="rounded-xl border border-gray-200 bg-white py-3 text-center text-sm font-semibold text-foreground shadow-sm transition-all hover:border-secondary hover:bg-secondary hover:text-white active:scale-95"
+          className="rounded-xl border border-gray-200 bg-white py-3.5 text-center text-sm font-bold text-foreground shadow-sm transition-all hover:border-secondary hover:bg-secondary hover:text-white hover:shadow-md active:scale-95"
         >
           {time}
         </button>
@@ -516,7 +538,13 @@ function BookingConfirmation({
           </div>
           <div className="flex justify-between">
             <dt className="text-gray-500">Valor</dt>
-            <dd className="font-bold text-secondary">{formatCurrency(service.price_cents)}</dd>
+            <dd className="font-bold text-secondary">
+              {service.show_price === false ? (
+                <span className="text-sm font-medium text-gray-400 italic">A consultar</span>
+              ) : (
+                formatCurrency(service.price_cents)
+              )}
+            </dd>
           </div>
         </dl>
       </div>
@@ -544,6 +572,12 @@ function BookingConfirmation({
       >
         Fazer outro agendamento
       </button>
+      <Link
+        href="/client/dashboard"
+        className="mt-1 block w-full rounded-xl border border-gray-200 py-3 text-center text-sm font-medium text-gray-600 hover:bg-gray-50 transition-colors"
+      >
+        Ver meus agendamentos
+      </Link>
     </div>
   );
 }
@@ -753,8 +787,14 @@ export default function BookingWizard({
   services,
   activeDaysOfWeek,
   blockedDates,
+  teamMembers = [],
 }: BookingWizardProps) {
-  const [step, setStep] = useState(1);
+  const [step, setStep] = useState(teamMembers.length > 0 ? 0 : 1);
+  const [selectedStaff, setSelectedStaff] = useState<StaffMember | null>(null);
+  const [staffLoading, setStaffLoading] = useState(false);
+  // Active availability — updated when a staff member is selected
+  const [activeActiveDays, setActiveActiveDays] = useState<number[]>(activeDaysOfWeek);
+  const [activeBDates, setActiveBDates] = useState<string[]>(blockedDates);
   const [selectedService, setSelectedService] = useState<ServicePublic | null>(null);
   const [selectedDate, setSelectedDate] = useState<string>("");
   const [selectedTime, setSelectedTime] = useState<string>("");
@@ -764,7 +804,15 @@ export default function BookingWizard({
 
   // Service mode & address
   const [chosenServiceMode, setChosenServiceMode] = useState<string>("");
-  const [clientAddress, setClientAddress] = useState("");
+  const [addrCep, setAddrCep] = useState("");
+  const [addrStreet, setAddrStreet] = useState("");
+  const [addrNeighborhood, setAddrNeighborhood] = useState("");
+  const [addrCity, setAddrCity] = useState("");
+  const [addrState, setAddrState] = useState("");
+  const [addrNumber, setAddrNumber] = useState("");
+  const [addrComplement, setAddrComplement] = useState("");
+  const [cepLoading, setCepLoading] = useState(false);
+  const [cepError, setCepError] = useState("");
 
   // Dynamic category labels
   const [dynamicCategoryLabels, setDynamicCategoryLabels] = useState<Record<string, string>>(CATEGORY_LABELS);
@@ -856,11 +904,12 @@ export default function BookingWizard({
 
   const fetchSlots = useCallback(
     async (date: string, service: ServicePublic) => {
+      const activeProfessionalId = selectedStaff?.professional?.id ?? professional.id;
       setLoadingSlots(true);
       setSlotsError("");
       try {
         const res = await fetch(
-          `/api/slots?professional_id=${professional.id}&service_id=${service.id}&date=${date}`
+          `/api/slots?professional_id=${activeProfessionalId}&service_id=${service.id}&date=${date}`
         );
         const json = await res.json();
         if (!res.ok) {
@@ -876,7 +925,7 @@ export default function BookingWizard({
         setLoadingSlots(false);
       }
     },
-    [professional.id]
+    [professional.id, selectedStaff]
   );
 
   function handleSelectService(service: ServicePublic) {
@@ -1064,9 +1113,55 @@ export default function BookingWizard({
     }
   }
 
+  // Assemble full address from structured fields (computed on every render)
+  const clientAddress =
+    addrStreet || addrNumber
+      ? ([
+          addrStreet && addrNumber ? `${addrStreet}, ${addrNumber}` : addrStreet || addrNumber,
+          addrComplement || null,
+          addrNeighborhood || null,
+          addrCity && addrState
+            ? `${addrCity} - ${addrState}`
+            : addrCity || addrState || null,
+          addrCep
+            ? `CEP ${addrCep.replace(/\D/g, "").replace(/^(\d{5})(\d{3})$/, "$1-$2")}`
+            : null,
+        ] as (string | null)[])
+          .filter((p): p is string => !!p)
+          .join(", ")
+      : "";
+
+  async function handleCepLookup(cep: string) {
+    const digits = cep.replace(/\D/g, "");
+    if (digits.length !== 8) return;
+    setCepLoading(true);
+    setCepError("");
+    try {
+      const res = await fetch(`https://viacep.com.br/ws/${digits}/json/`);
+      const data = await res.json();
+      if (data.erro) {
+        setCepError("CEP não encontrado.");
+      } else {
+        setAddrStreet(data.logradouro || "");
+        setAddrNeighborhood(data.bairro || "");
+        setAddrCity(data.localidade || "");
+        setAddrState(data.uf || "");
+      }
+    } catch {
+      setCepError("Erro ao buscar CEP. Tente novamente.");
+    } finally {
+      setCepLoading(false);
+    }
+  }
+
   async function handleConfirm(e: React.FormEvent) {
     e.preventDefault();
     if (!selectedService || !selectedDate || !selectedTime) return;
+
+    if (chosenServiceMode === "domicilio" && (!addrStreet.trim() || !addrNumber.trim())) {
+      setSubmitError("Informe a rua e o número para o atendimento a domicílio.");
+      return;
+    }
 
     setSubmitting(true);
     setSubmitError("");
@@ -1077,6 +1172,8 @@ export default function BookingWizard({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           professional_id: professional.id,
+          store_professional_id: professional.id,
+          assigned_professional_id: selectedStaff?.professional?.id ?? professional.id,
           service_id: selectedService.id,
           date: selectedDate,
           start_time: selectedTime,
@@ -1109,13 +1206,21 @@ export default function BookingWizard({
   }
 
   function handleReset() {
-    setStep(1);
+    setStep(teamMembers.length > 0 ? 0 : 1);
+    setSelectedStaff(null);
     setSelectedService(null);
     setSelectedDate("");
     setSelectedTime("");
     setSlots([]);
     setChosenServiceMode("");
-    setClientAddress("");
+    setAddrCep("");
+    setAddrStreet("");
+    setAddrNeighborhood("");
+    setAddrCity("");
+    setAddrState("");
+    setAddrNumber("");
+    setAddrComplement("");
+    setCepError("");
     if (loggedInClient) {
       setClientName(loggedInClient.name);
       setClientEmail(loggedInClient.email);
@@ -1177,35 +1282,13 @@ export default function BookingWizard({
     <div className="min-h-screen bg-background">
       {/* Header */}
       <header className="relative text-white">
-        {/* Banner */}
-        <div
-          className="relative h-48 md:h-64 w-full"
-          style={{
-            background: professional.banner_url
-              ? undefined
-              : `linear-gradient(135deg, ${themeColor}, ${themeColor}bb)`,
-          }}
-        >
-          {professional.banner_url && (
-            <Image
-              src={professional.banner_url}
-              alt="Banner"
-              fill
-              className="object-cover"
-              priority
-              sizes="100vw"
-            />
-          )}
-          <div className="absolute inset-0 bg-gradient-to-t from-black/50 to-transparent" />
-        </div>
-
         {/* Profile area */}
-        <div className="relative px-4 pb-6" style={{ background: themeColor }}>
-          <div className="mx-auto max-w-lg">
-            {/* Logo overlapping banner */}
-            <div className="-mt-12 mb-4 flex items-end gap-4">
+        <div className="relative px-4 pb-7" style={{ background: themeColor }}>
+          <div className="mx-auto max-w-2xl">
+            {/* Logo */}
+            <div className="pt-6 mb-4">
               <div
-                className="h-20 w-20 rounded-full border-4 border-white shadow-lg overflow-hidden flex-shrink-0"
+                className="h-20 w-20 rounded-2xl border-4 border-white/90 shadow-xl overflow-hidden"
                 style={{ background: themeColor }}
               >
                 {professional.logo_url ? (
@@ -1217,86 +1300,192 @@ export default function BookingWizard({
                     className="object-cover w-full h-full"
                   />
                 ) : (
-                  <div className="flex h-full w-full items-center justify-center text-white font-bold text-xl">
+                  <div className="flex h-full w-full items-center justify-center text-white font-bold text-2xl">
                     {initials}
                   </div>
                 )}
               </div>
             </div>
 
-            <h1 className="text-2xl font-bold">{professional.business_name}</h1>
-            <p className="text-sm text-blue-200">{businessTypeLabel}</p>
+            <h1 className="text-2xl md:text-3xl font-bold leading-tight tracking-tight">{professional.business_name}</h1>
+            <p className="mt-0.5 text-sm text-white/60 font-medium uppercase tracking-wide">{businessTypeLabel}</p>
 
             {(professional.about || professional.description) && (
-              <p className="mt-2 text-sm text-blue-100 leading-relaxed">
+              <p className="mt-2.5 text-sm text-white/80 leading-relaxed">
                 {professional.about || professional.description}
               </p>
             )}
 
-            <div className="mt-3 flex flex-wrap gap-4 text-sm text-blue-200">
-              {professional.address && (
-                <span className="flex items-center gap-1"><MapPin className="h-3.5 w-3.5" /> {professional.address}</span>
+            {/* Address — full text below description, links to Maps */}
+            {professional.address && (
+              <a
+                href={`https://maps.google.com/?q=${encodeURIComponent(professional.address)}`}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="mt-3 flex items-start gap-1.5 text-sm text-white/70 hover:text-white transition-colors group w-fit"
+              >
+                <MapPin className="h-4 w-4 shrink-0 mt-0.5 group-hover:text-white" />
+                <span>{professional.address}</span>
+              </a>
+            )}
+
+            {/* Social + phone row — ALWAYS shown; dimmed if not configured */}
+            <div className="mt-4 flex flex-wrap items-center gap-2">
+              {/* Phone */}
+              {professional.phone ? (
+                <a
+                  href={`tel:${professional.phone}`}
+                  className="flex items-center gap-1.5 rounded-xl bg-white/15 border border-white/10 px-3 py-1.5 text-xs font-medium text-white hover:bg-white/25 transition-colors"
+                >
+                  <Phone className="h-3.5 w-3.5" />
+                  <span>{formatPhone(professional.phone)}</span>
+                </a>
+              ) : (
+                <span className="flex items-center gap-1.5 rounded-xl bg-white/5 border border-white/5 px-3 py-1.5 text-xs text-white/25 select-none">
+                  <Phone className="h-3.5 w-3.5" /> —
+                </span>
               )}
-              {professional.phone && (
-                <span className="flex items-center gap-1"><Phone className="h-3.5 w-3.5" /> {formatPhone(professional.phone)}</span>
+
+              {/* Instagram */}
+              {professional.instagram ? (
+                <a
+                  href={buildSocialUrl(professional.instagram, "https://instagram.com/")}
+                  target="_blank" rel="noopener noreferrer"
+                  className="flex items-center gap-1.5 rounded-xl bg-white/15 border border-white/10 px-3 py-1.5 text-xs font-medium text-white hover:bg-white/25 transition-colors"
+                >
+                  <Instagram className="h-3.5 w-3.5" />
+                  <span>@{professional.instagram.replace(/^@/, "")}</span>
+                </a>
+              ) : (
+                <span className="flex items-center gap-1.5 rounded-xl bg-white/5 border border-white/5 px-3 py-1.5 text-xs text-white/25 select-none">
+                  <Instagram className="h-3.5 w-3.5" /> —
+                </span>
+              )}
+
+              {/* Facebook */}
+              {professional.facebook ? (
+                <a
+                  href={buildSocialUrl(professional.facebook, "https://facebook.com/")}
+                  target="_blank" rel="noopener noreferrer"
+                  className="flex items-center gap-1.5 rounded-xl bg-white/15 border border-white/10 px-3 py-1.5 text-xs font-medium text-white hover:bg-white/25 transition-colors"
+                >
+                  <ThumbsUp className="h-3.5 w-3.5" />
+                  <span>{professional.facebook.replace(/^@/, "")}</span>
+                </a>
+              ) : (
+                <span className="flex items-center gap-1.5 rounded-xl bg-white/5 border border-white/5 px-3 py-1.5 text-xs text-white/25 select-none">
+                  <ThumbsUp className="h-3.5 w-3.5" /> —
+                </span>
+              )}
+
+              {/* Website */}
+              {professional.website && buildWebsiteUrl(professional.website) ? (
+                <a
+                  href={buildWebsiteUrl(professional.website)!}
+                  target="_blank" rel="noopener noreferrer"
+                  className="flex items-center gap-1.5 rounded-xl bg-white/15 border border-white/10 px-3 py-1.5 text-xs font-medium text-white hover:bg-white/25 transition-colors"
+                >
+                  <Globe className="h-3.5 w-3.5" />
+                  <span>Website</span>
+                </a>
+              ) : (
+                <span className="flex items-center gap-1.5 rounded-xl bg-white/5 border border-white/5 px-3 py-1.5 text-xs text-white/25 select-none">
+                  <Globe className="h-3.5 w-3.5" /> —
+                </span>
               )}
             </div>
-
-            {/* Social links */}
-            {(professional.instagram || professional.facebook || professional.website) && (
-              <div className="mt-3 flex flex-wrap gap-3">
-                {professional.instagram && (
-                  <a
-                    href={buildSocialUrl(professional.instagram, "https://instagram.com/")}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="flex items-center gap-1.5 rounded-lg bg-white/10 px-3 py-1.5 text-xs font-medium text-white hover:bg-white/20 transition-colors"
-                  >
-                    <Instagram className="h-3.5 w-3.5" /> Instagram
-                  </a>
-                )}
-                {professional.facebook && (
-                  <a
-                    href={buildSocialUrl(professional.facebook, "https://facebook.com/")}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="flex items-center gap-1.5 rounded-lg bg-white/10 px-3 py-1.5 text-xs font-medium text-white hover:bg-white/20 transition-colors"
-                  >
-                    <ThumbsUp className="h-3.5 w-3.5" /> Facebook
-                  </a>
-                )}
-                {professional.website && buildWebsiteUrl(professional.website) && (
-                  <a
-                    href={buildWebsiteUrl(professional.website)!}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="flex items-center gap-1.5 rounded-lg bg-white/10 px-3 py-1.5 text-xs font-medium text-white hover:bg-white/20 transition-colors"
-                  >
-                    <Globe className="h-3.5 w-3.5" /> Website
-                  </a>
-                )}
-              </div>
-            )}
           </div>
         </div>
       </header>
 
       {/* Wizard */}
-      <main className="mx-auto max-w-lg px-4 pb-12">
-        {step < 5 && <BookingStepper step={step} />}
+      <main className="mx-auto max-w-2xl px-4 pb-16">
+        {step > 0 && step < 5 && <BookingStepper step={step} />}
+
+        {/* Step 0 — Choose Staff Member (only when the store has members) */}
+        {step === 0 && (
+          <section className="pt-4">
+            <h2 className="mb-6 text-center text-lg font-semibold text-foreground">
+              Quem vai te atender?
+            </h2>
+            {staffLoading && (
+              <p className="py-6 text-center text-sm text-gray-400">Carregando...</p>
+            )}
+            {!staffLoading && (
+            <div className="grid grid-cols-2 gap-3">
+              {/* Owner card */}
+              <button
+                onClick={() => {
+                  setSelectedStaff(null);
+                  setActiveActiveDays(activeDaysOfWeek);
+                  setActiveBDates(blockedDates);
+                  setStep(1);
+                }}
+                className="flex flex-col items-center gap-2 rounded-2xl border-2 border-transparent bg-white p-4 shadow-sm hover:border-primary transition-colors"
+              >
+                {professional.logo_url ? (
+                  <Image src={professional.logo_url} alt={professional.name} width={64} height={64} className="h-16 w-16 rounded-full object-cover" />
+                ) : (
+                  <div className="flex h-16 w-16 items-center justify-center rounded-full bg-primary/10 text-primary font-bold text-xl">
+                    {professional.name.charAt(0).toUpperCase()}
+                  </div>
+                )}
+                <span className="text-sm font-semibold text-foreground text-center">{professional.name}</span>
+                <span className="text-xs text-gray-400">Proprietário</span>
+              </button>
+              {/* Member cards */}
+              {teamMembers.map((member) => {
+                const prof = member.professional;
+                if (!prof) return null;
+                return (
+                  <button
+                    key={member.id}
+                    onClick={async () => {
+                      setSelectedStaff(member);
+                      setStaffLoading(true);
+                      try {
+                        const res = await fetch(`/api/professionals/${prof.slug}`);
+                        if (res.ok) {
+                          const data = await res.json();
+                          setActiveActiveDays(data.activeDaysOfWeek ?? activeDaysOfWeek);
+                          setActiveBDates(data.blockedDates ?? blockedDates);
+                        }
+                      } finally {
+                        setStaffLoading(false);
+                        setStep(1);
+                      }
+                    }}
+                    className="flex flex-col items-center gap-2 rounded-2xl border-2 border-transparent bg-white p-4 shadow-sm hover:border-primary transition-colors"
+                  >
+                    {prof.logo_url ? (
+                      <Image src={prof.logo_url} alt={prof.name} width={64} height={64} className="h-16 w-16 rounded-full object-cover" />
+                    ) : (
+                      <div className="flex h-16 w-16 items-center justify-center rounded-full bg-secondary/10 text-secondary font-bold text-xl">
+                        {prof.name.charAt(0).toUpperCase()}
+                      </div>
+                    )}
+                    <span className="text-sm font-semibold text-foreground text-center">{prof.name}</span>
+                    <span className="text-xs text-gray-400">Membro</span>
+                  </button>
+                );
+              })}
+            </div>
+            )}
+          </section>
+        )}
 
         {/* Step 1 — Choose Service */}
         {step === 1 && (
           <section>
-            <h2 className="mb-4 text-lg font-semibold text-foreground">
+            <h2 className="mb-5 text-xl font-bold text-foreground tracking-tight">
               Escolha um serviço
             </h2>
             {services.length === 0 ? (
-              <p className="text-gray-500">
-                Nenhum serviço disponível no momento.
-              </p>
+              <div className="rounded-2xl border border-gray-200 bg-white p-10 text-center shadow-sm">
+                <p className="text-gray-400">Nenhum serviço disponível no momento.</p>
+              </div>
             ) : (
-              <div className="space-y-3">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                 {services.map((service) => (
                   <ServiceCard
                     key={service.id}
@@ -1317,7 +1506,7 @@ export default function BookingWizard({
             <div className="mb-4 flex items-center gap-3">
               <button
                 onClick={() => setStep(1)}
-                className="text-sm text-gray-400 hover:text-primary"
+                className="inline-flex items-center py-2 px-1 min-h-[44px] text-sm text-gray-400 hover:text-primary"
               >
                 ← Voltar
               </button>
@@ -1365,28 +1554,110 @@ export default function BookingWizard({
                     );
                   })}
                 </div>
-                {chosenServiceMode === "domicilio" && (
-                  <div className="mt-3">
-                    <label className="mb-1 block text-sm font-medium text-foreground">
-                      Endereço de atendimento
+              </div>
+            )}
+
+            {/* Address form — shown for domicilio mode (hybrid selection or pure domicilio store) */}
+            {chosenServiceMode === "domicilio" && (
+              <div className="mb-4 rounded-xl border border-gray-200 bg-white p-4 shadow-sm">
+                <p className="mb-3 text-sm font-semibold text-foreground">Endereço de atendimento</p>
+
+                {/* CEP lookup */}
+                <div className="mb-3">
+                  <label className="mb-1 block text-xs font-medium text-gray-500">CEP</label>
+                  <div className="flex items-center gap-2">
+                    <input
+                      type="text"
+                      inputMode="numeric"
+                      maxLength={9}
+                      value={addrCep}
+                      onChange={(e) => {
+                        const digits = e.target.value.replace(/\D/g, "").slice(0, 8);
+                        const formatted = digits.length > 5 ? `${digits.slice(0, 5)}-${digits.slice(5)}` : digits;
+                        setAddrCep(formatted);
+                        if (digits.length === 8) handleCepLookup(digits);
+                      }}
+                      placeholder="00000-000"
+                      className="w-36 rounded-xl border border-gray-200 px-3 py-2.5 text-sm outline-none focus:border-primary focus:ring-1 focus:ring-primary"
+                    />
+                    {cepLoading && <span className="text-xs text-gray-400">Buscando…</span>}
+                  </div>
+                  {cepError && <p className="mt-1 text-xs text-red-500">{cepError}</p>}
+                </div>
+
+                {/* Street + Number */}
+                <div className="mb-3 grid grid-cols-[1fr_6rem] gap-2">
+                  <div>
+                    <label className="mb-1 block text-xs font-medium text-gray-500">
+                      Rua / Avenida <span className="text-red-400">*</span>
                     </label>
-                    <textarea
-                      value={clientAddress}
-                      onChange={(e) => setClientAddress(e.target.value)}
-                      placeholder="Rua, número, bairro, complemento…"
-                      rows={2}
-                      className="w-full resize-none rounded-xl border border-gray-200 px-4 py-3 text-sm outline-none transition-colors focus:border-primary focus:ring-1 focus:ring-primary"
+                    <input
+                      type="text"
+                      value={addrStreet}
+                      onChange={(e) => setAddrStreet(e.target.value)}
+                      placeholder="Rua das Flores"
+                      className="w-full rounded-xl border border-gray-200 px-3 py-2.5 text-sm outline-none focus:border-primary focus:ring-1 focus:ring-primary"
                     />
                   </div>
-                )}
+                  <div>
+                    <label className="mb-1 block text-xs font-medium text-gray-500">
+                      Número <span className="text-red-400">*</span>
+                    </label>
+                    <input
+                      type="text"
+                      value={addrNumber}
+                      onChange={(e) => setAddrNumber(e.target.value)}
+                      placeholder="123"
+                      className="w-full rounded-xl border border-gray-200 px-3 py-2.5 text-sm outline-none focus:border-primary focus:ring-1 focus:ring-primary"
+                    />
+                  </div>
+                </div>
+
+                {/* Complement */}
+                <div className="mb-3">
+                  <label className="mb-1 block text-xs font-medium text-gray-500">
+                    Complemento <span className="text-gray-400">(opcional)</span>
+                  </label>
+                  <input
+                    type="text"
+                    value={addrComplement}
+                    onChange={(e) => setAddrComplement(e.target.value)}
+                    placeholder="Apto 42, Bloco B…"
+                    className="w-full rounded-xl border border-gray-200 px-3 py-2.5 text-sm outline-none focus:border-primary focus:ring-1 focus:ring-primary"
+                  />
+                </div>
+
+                {/* Neighborhood + City */}
+                <div className="grid grid-cols-2 gap-2">
+                  <div>
+                    <label className="mb-1 block text-xs font-medium text-gray-500">Bairro</label>
+                    <input
+                      type="text"
+                      value={addrNeighborhood}
+                      onChange={(e) => setAddrNeighborhood(e.target.value)}
+                      placeholder="Centro"
+                      className="w-full rounded-xl border border-gray-200 px-3 py-2.5 text-sm outline-none focus:border-primary focus:ring-1 focus:ring-primary"
+                    />
+                  </div>
+                  <div>
+                    <label className="mb-1 block text-xs font-medium text-gray-500">Cidade</label>
+                    <input
+                      type="text"
+                      value={addrCity}
+                      onChange={(e) => setAddrCity(e.target.value)}
+                      placeholder="São Paulo"
+                      className="w-full rounded-xl border border-gray-200 px-3 py-2.5 text-sm outline-none focus:border-primary focus:ring-1 focus:ring-primary"
+                    />
+                  </div>
+                </div>
               </div>
             )}
 
             {/* Show calendar only after mode is chosen (or non-hybrid) */}
             {(professional.service_mode !== "hibrido" || chosenServiceMode) ? (
               <BookingCalendar
-                activeDaysOfWeek={activeDaysOfWeek}
-                blockedDates={blockedDates}
+                activeDaysOfWeek={activeActiveDays}
+                blockedDates={activeBDates}
                 onSelectDate={handleSelectDate}
               />
             ) : (
@@ -1403,7 +1674,7 @@ export default function BookingWizard({
             <div className="mb-4 flex items-center gap-3">
               <button
                 onClick={() => setStep(2)}
-                className="text-sm text-gray-400 hover:text-primary"
+                className="inline-flex items-center py-2 px-1 min-h-[44px] text-sm text-gray-400 hover:text-primary"
               >
                 ← Voltar
               </button>
@@ -1446,7 +1717,7 @@ export default function BookingWizard({
                     setStep(3);
                   }
                 }}
-                className="text-sm text-gray-400 hover:text-primary"
+                className="inline-flex items-center py-2 px-1 min-h-[44px] text-sm text-gray-400 hover:text-primary"
               >
                 ← Voltar
               </button>
@@ -1494,7 +1765,13 @@ export default function BookingWizard({
                 </div>
                 <div className="flex justify-between border-t pt-1">
                   <dt className="font-semibold text-foreground">Total</dt>
-                  <dd className="font-bold text-secondary">{formatCurrency(selectedService.price_cents)}</dd>
+                  <dd className="font-bold text-secondary">
+                    {selectedService.show_price === false ? (
+                      <span className="font-medium text-gray-400 italic">A consultar</span>
+                    ) : (
+                      formatCurrency(selectedService.price_cents)
+                    )}
+                  </dd>
                 </div>
               </dl>
             </div>
@@ -1809,10 +2086,10 @@ export default function BookingWizard({
                             Nascimento{" "}
                             <span className="text-gray-400 text-xs">(opcional)</span>
                           </label>
-                          <input
-                            type="date"
+                          <DateInputBR
                             value={regBirthDate}
-                            onChange={(e) => setRegBirthDate(e.target.value)}
+                            onChange={(iso) => setRegBirthDate(iso)}
+                            max={new Date().toISOString().split("T")[0]}
                             className="w-full rounded-xl border border-gray-200 px-4 py-3 text-sm outline-none transition-colors focus:border-primary focus:ring-1 focus:ring-primary"
                           />
                         </div>
@@ -1859,9 +2136,25 @@ export default function BookingWizard({
       <footer className="border-t border-gray-100 bg-white py-6 px-4 text-center">
         <div className="mx-auto max-w-lg space-y-2">
           {(professional.address || professional.phone) && (
-            <div className="flex flex-wrap justify-center gap-4 text-sm text-gray-500">
-              {professional.address && <span className="flex items-center gap-1"><MapPin className="h-3.5 w-3.5" /> {professional.address}</span>}
-              {professional.phone && <span className="flex items-center gap-1"><Phone className="h-3.5 w-3.5" /> {formatPhone(professional.phone)}</span>}
+            <div className="flex flex-col items-center gap-1.5 text-sm text-gray-500">
+              {professional.address && (
+                <a
+                  href={`https://maps.google.com/?q=${encodeURIComponent(professional.address)}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="flex items-start justify-center gap-1 hover:text-primary transition-colors text-center max-w-sm"
+                >
+                  <MapPin className="h-3.5 w-3.5 shrink-0 mt-0.5" /> {professional.address}
+                </a>
+              )}
+              {professional.phone && (
+                <a
+                  href={`tel:${professional.phone}`}
+                  className="flex items-center gap-1 hover:text-primary transition-colors"
+                >
+                  <Phone className="h-3.5 w-3.5 shrink-0" /> {formatPhone(professional.phone)}
+                </a>
+              )}
             </div>
           )}
           <p className="text-xs text-gray-400">

@@ -46,6 +46,7 @@ interface ServiceFormData {
   name: string;
   duration_minutes: number;
   price_reais: string;
+  show_price: boolean;
   active: boolean;
   image_url: string | null;
   photos: string[];
@@ -70,6 +71,7 @@ function ServiceModal({
     name: service?.name ?? "",
     duration_minutes: service?.duration_minutes ?? 30,
     price_reais: service ? (service.price_cents / 100).toFixed(2) : "",
+    show_price: service?.show_price !== false,
     active: service?.active ?? true,
     image_url: service?.image_url ?? null,
     photos: service?.photos ?? [],
@@ -127,6 +129,10 @@ function ServiceModal({
     e.preventDefault();
     if (!form.name.trim()) {
       setError("O nome do serviço é obrigatório.");
+      return;
+    }
+    if (form.show_price && (!form.price_reais || parseFloat(form.price_reais) < 0)) {
+      setError("Informe um preço válido (maior ou igual a zero).");
       return;
     }
     setSaving(true);
@@ -303,18 +309,32 @@ function ServiceModal({
               ))}
             </select>
           </div>
-          <div className="flex flex-col gap-1">
-            <label className="text-sm font-medium text-foreground">Preço (R$)</label>
-            <input
-              type="number"
-              min="0"
-              step="0.01"
-              value={form.price_reais}
-              onChange={(e) => setForm({ ...form, price_reais: e.target.value })}
-              className="h-10 w-full rounded-xl border border-gray-300 px-3 text-sm focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/30"
-              placeholder="0,00"
+          <div className="flex items-center justify-between rounded-xl border border-gray-200 px-4 py-3">
+            <div>
+              <p className="text-sm font-medium text-foreground">Exibir valor</p>
+              <p className="text-xs text-gray-500">
+                {form.show_price ? "Preço visível ao cliente" : 'Exibido como "A consultar"'}
+              </p>
+            </div>
+            <Switch
+              checked={form.show_price}
+              onChange={() => setForm({ ...form, show_price: !form.show_price })}
             />
           </div>
+          {form.show_price && (
+            <div className="flex flex-col gap-1">
+              <label className="text-sm font-medium text-foreground">Preço (R$)</label>
+              <input
+                type="number"
+                min="0"
+                step="0.01"
+                value={form.price_reais}
+                onChange={(e) => setForm({ ...form, price_reais: e.target.value })}
+                className="h-10 w-full rounded-xl border border-gray-300 px-3 text-sm focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/30"
+                placeholder="0,00"
+              />
+            </div>
+          )}
           <div className="flex items-center justify-between rounded-xl border border-gray-200 px-4 py-3">
             <div>
               <p className="text-sm font-medium text-foreground">Ativo</p>
@@ -404,19 +424,7 @@ export default function ServicesPage() {
   const fetchServices = useCallback(async () => {
     setLoading(true);
     try {
-      // Parallel fetch professional ID + services
-      const [profRes, servicesRes] = await Promise.all([
-        !professionalId ? fetch("/api/professionals") : Promise.resolve(null),
-        fetch("/api/services"),
-      ]);
-
-      if (profRes && profRes.ok) {
-        const profJson = await profRes.json();
-        if (profJson.professional) {
-          setProfessionalId(profJson.professional.id);
-        }
-      }
-
+      const servicesRes = await fetch("/api/services");
       if (servicesRes.ok) {
         const json = await servicesRes.json();
         const list: Service[] = json.services ?? [];
@@ -425,7 +433,15 @@ export default function ServicesPage() {
     } finally {
       setLoading(false);
     }
-  }, [professionalId]);
+  }, []);
+
+  // Fetch professional ID once on mount — separate from services to avoid re-fetch loop
+  useEffect(() => {
+    fetch("/api/professionals")
+      .then((r) => r.json())
+      .then((d) => { if (d.professional) setProfessionalId(d.professional.id); })
+      .catch(() => {});
+  }, []);
 
   useEffect(() => {
     fetchServices();
@@ -433,11 +449,14 @@ export default function ServicesPage() {
   }, [fetchServices, fetchCategories]);
 
   async function handleSave(formData: ServiceFormData) {
-    const price_cents = Math.round(parseFloat(formData.price_reais || "0") * 100);
+    const price_cents = formData.show_price
+      ? Math.round(parseFloat(formData.price_reais || "0") * 100)
+      : 0;
     const body = {
       name: formData.name,
       duration_minutes: formData.duration_minutes,
       price_cents,
+      show_price: formData.show_price,
       active: formData.active,
       image_url: formData.image_url,
       photos: formData.photos.length > 0 ? formData.photos : null,
@@ -624,7 +643,7 @@ export default function ServicesPage() {
                 <button
                   type="button"
                   onClick={() => handleDeleteCategory(cat.value)}
-                  className="text-blue-400 hover:text-red-500 transition-colors opacity-0 group-hover:opacity-100"
+                  className="text-blue-400 hover:text-red-500 transition-colors sm:opacity-0 sm:group-hover:opacity-100"
                 >
                   <X className="h-3 w-3" />
                 </button>
@@ -739,7 +758,13 @@ export default function ServicesPage() {
                         </span>
                       </td>
                       <td className="px-6 py-4 text-gray-500">{service.duration_minutes} min</td>
-                      <td className="px-6 py-4 font-medium text-foreground">{formatCurrency(service.price_cents)}</td>
+                      <td className="px-6 py-4 font-medium text-foreground">
+                        {service.show_price === false ? (
+                          <span className="text-gray-400 italic text-sm">A consultar</span>
+                        ) : (
+                          formatCurrency(service.price_cents)
+                        )}
+                      </td>
                       <td className="px-6 py-4">
                         <div className="flex items-center gap-3">
                           <span className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-semibold ${
@@ -805,7 +830,11 @@ export default function ServicesPage() {
                           </p>
                         </div>
                         <p className="font-semibold text-foreground text-sm shrink-0">
-                          {formatCurrency(service.price_cents)}
+                          {service.show_price === false ? (
+                            <span className="text-gray-400 italic">A consultar</span>
+                          ) : (
+                            formatCurrency(service.price_cents)
+                          )}
                         </p>
                       </div>
                       {service.description && (

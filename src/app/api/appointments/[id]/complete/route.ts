@@ -4,7 +4,7 @@ import { sendReviewRequestToClient } from "@/lib/email";
 import { formatDate } from "@/lib/utils";
 
 export async function PATCH(
-  _request: NextRequest,
+  request: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
@@ -19,16 +19,27 @@ export async function PATCH(
 
     const { id } = await params;
 
+    // Read optional client_rating from body
+    let clientRating: number | null = null;
+    try {
+      const body = await request.json();
+      const r = body?.client_rating;
+      if (typeof r === "number" && r >= 1 && r <= 5) clientRating = r;
+    } catch {
+      // No body or invalid JSON — treat as no rating
+    }
+
     const { data: appointment, error: fetchError } = await supabase
       .from("appointments")
       .select(
-        "id, status, date, start_time, service_id, client_id, services(name), clients(name, email), professionals(name, business_name)"
+        "id, status, date, start_time, service_id, client_id, services!service_id(name), clients!client_id(name, email), professionals!professional_id(name, business_name)"
       )
       .eq("id", id)
-      .eq("professional_id", user.id)
+      .or(`professional_id.eq.${user.id},store_id.eq.${user.id}`)
       .single();
 
     if (fetchError || !appointment) {
+      console.error("[complete] fetchError:", fetchError?.message, "| appointment:", appointment);
       return NextResponse.json(
         { error: "Agendamento não encontrado." },
         { status: 404 }
@@ -45,16 +56,20 @@ export async function PATCH(
       );
     }
 
+    const updateData: Record<string, unknown> = { status: "completed" };
+    if (clientRating !== null) updateData.client_rating = clientRating;
+
     const { data: updated, error: updateError } = await supabase
       .from("appointments")
-      .update({ status: "completed" })
+      .update(updateData)
       .eq("id", id)
       .select()
       .single();
 
     if (updateError) {
+      console.error("[complete] updateError:", updateError.message);
       return NextResponse.json(
-        { error: updateError.message },
+        { error: "Erro interno do servidor." },
         { status: 500 }
       );
     }

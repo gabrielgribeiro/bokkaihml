@@ -19,7 +19,8 @@ export async function GET() {
       .eq("professional_id", user.id);
 
     if (memberError) {
-      return NextResponse.json({ error: memberError.message }, { status: 500 });
+      console.error("[teams GET] memberError:", memberError.message);
+      return NextResponse.json({ error: "Erro interno do servidor." }, { status: 500 });
     }
 
     if (!memberRows || memberRows.length === 0) {
@@ -48,7 +49,8 @@ export async function GET() {
       .order("invited_at", { ascending: true });
 
     if (membersError) {
-      return NextResponse.json({ error: membersError.message }, { status: 500 });
+      console.error("[teams GET] membersError:", membersError.message);
+      return NextResponse.json({ error: "Erro interno do servidor." }, { status: 500 });
     }
 
     return NextResponse.json({ team, members: members ?? [] });
@@ -60,7 +62,7 @@ export async function GET() {
   }
 }
 
-export async function POST(request: NextRequest) {
+export async function POST(_request: NextRequest) {
   try {
     const supabase = await createClient();
     const {
@@ -69,23 +71,6 @@ export async function POST(request: NextRequest) {
 
     if (!user) {
       return NextResponse.json({ error: "Não autorizado." }, { status: 401 });
-    }
-
-    const { name, slug } = await request.json();
-
-    if (!name || !slug) {
-      return NextResponse.json(
-        { error: "Nome e slug são obrigatórios." },
-        { status: 400 }
-      );
-    }
-
-    const slugPattern = /^[a-z0-9-]+$/;
-    if (!slugPattern.test(slug)) {
-      return NextResponse.json(
-        { error: "Slug inválido. Use apenas letras minúsculas, números e hífen." },
-        { status: 400 }
-      );
     }
 
     // Check if professional already has a team
@@ -102,6 +87,18 @@ export async function POST(request: NextRequest) {
       );
     }
 
+    // Auto-generate team name and slug from the professional's own data
+    const { data: professional } = await supabase
+      .from("professionals")
+      .select("name, business_name, slug")
+      .eq("id", user.id)
+      .single();
+
+    const baseName = professional?.business_name ?? professional?.name ?? "Loja";
+    const baseSlug = professional?.slug ?? user.id.substring(0, 8);
+    const name = `${baseName} Equipe`;
+    const slug = `${baseSlug}-equipe-${Date.now()}`;
+
     // Create team
     const { data: team, error: teamError } = await supabase
       .from("teams")
@@ -110,13 +107,8 @@ export async function POST(request: NextRequest) {
       .single();
 
     if (teamError) {
-      if (teamError.code === "23505") {
-        return NextResponse.json(
-          { error: "Este slug já está em uso." },
-          { status: 409 }
-        );
-      }
-      return NextResponse.json({ error: teamError.message }, { status: 500 });
+      console.error("[teams POST] teamError:", teamError.message);
+      return NextResponse.json({ error: "Erro interno do servidor." }, { status: 500 });
     }
 
     // Add owner as member
@@ -129,7 +121,8 @@ export async function POST(request: NextRequest) {
     });
 
     if (memberError) {
-      return NextResponse.json({ error: memberError.message }, { status: 500 });
+      console.error("[teams POST] memberError:", memberError.message);
+      return NextResponse.json({ error: "Erro interno do servidor." }, { status: 500 });
     }
 
     return NextResponse.json({ team }, { status: 201 });

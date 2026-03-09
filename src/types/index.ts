@@ -7,7 +7,6 @@ export interface Professional {
   business_type: 'barbershop' | 'aesthetics' | 'petshop' | 'dentist' | 'personal_trainer' | 'tattoo' | 'therapist' | 'photographer' | 'other';
   description?: string;
   logo_url?: string;
-  banner_url?: string;
   about?: string;
   theme_color?: string;
   instagram?: string;
@@ -33,6 +32,7 @@ export interface Service {
   photos?: string[];
   description?: string;
   category?: string;
+  show_price?: boolean;
   created_at: string;
 }
 
@@ -65,7 +65,7 @@ export interface Appointment {
   date: string;
   start_time: string;
   end_time: string;
-  status: 'confirmed' | 'cancelled' | 'completed';
+  status: 'pending' | 'confirmed' | 'cancelled' | 'completed';
   cancelled_at?: string;
   cancellation_reason?: string;
   notes?: string;

@@ -121,6 +121,12 @@ export default function LoginPage() {
           </div>
         </div>
 
+        <div className="flex justify-end">
+          <Link href="/forgot-password" className="text-xs text-gray-500 hover:text-secondary hover:underline">
+            Esqueci minha senha
+          </Link>
+        </div>
+
         <button
           type="submit"
           disabled={loading}
@@ -144,6 +150,12 @@ export default function LoginPage() {
         Não tem conta?{" "}
         <Link href="/register" className="font-medium text-secondary hover:underline">
           Cadastre-se grátis
+        </Link>
+      </p>
+      <p className="text-center text-xs text-gray-400">
+        É cliente?{" "}
+        <Link href="/client/login" className="font-medium text-secondary hover:underline">
+          Acesse seus agendamentos
         </Link>
       </p>
     </div>

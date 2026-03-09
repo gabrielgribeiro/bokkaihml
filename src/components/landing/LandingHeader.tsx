@@ -70,16 +70,26 @@ export function LandingHeader() {
         </nav>
 
         {/* Desktop CTAs */}
-        <div className="hidden md:flex items-center gap-3">
+        <div className="hidden md:flex items-center gap-2">
           <Link
-            href="/login"
-            className={`text-sm font-medium transition-colors ${
+            href="/client/login"
+            className={`rounded-xl border px-4 py-2 text-sm font-semibold transition-colors ${
               scrolled
-                ? "text-gray-600 hover:text-primary"
-                : "text-blue-200 hover:text-white"
+                ? "border-gray-200 text-gray-700 hover:bg-gray-50"
+                : "border-white/30 text-white hover:bg-white/10"
             }`}
           >
-            Entrar
+            Meus agendamentos
+          </Link>
+          <Link
+            href="/login"
+            className={`rounded-xl border px-4 py-2 text-sm font-semibold transition-colors ${
+              scrolled
+                ? "border-gray-200 text-gray-700 hover:bg-gray-50"
+                : "border-white/30 text-white hover:bg-white/10"
+            }`}
+          >
+            Área profissional
           </Link>
           <Link
             href="/register"
@@ -91,7 +101,7 @@ export function LandingHeader() {
 
         {/* Mobile hamburger */}
         <button
-          className={`md:hidden p-2 rounded-lg transition-colors ${
+          className={`md:hidden min-h-[44px] min-w-[44px] flex items-center justify-center p-2 rounded-lg transition-colors ${
             scrolled
               ? "text-gray-600 hover:bg-gray-100"
               : "text-white hover:bg-white/10"
@@ -118,11 +128,18 @@ export function LandingHeader() {
           ))}
           <div className="flex flex-col gap-3 pt-2 border-t border-white/10">
             <Link
+              href="/client/login"
+              className="text-center rounded-xl border border-white/20 bg-white/10 px-4 py-2.5 text-sm font-semibold text-white hover:bg-white/20 transition-colors"
+              onClick={() => setMenuOpen(false)}
+            >
+              Meus agendamentos
+            </Link>
+            <Link
               href="/login"
               className="text-center rounded-xl border border-white/20 bg-white/10 px-4 py-2.5 text-sm font-semibold text-white hover:bg-white/20 transition-colors"
               onClick={() => setMenuOpen(false)}
             >
-              Entrar
+              Área profissional
             </Link>
             <Link
               href="/register"

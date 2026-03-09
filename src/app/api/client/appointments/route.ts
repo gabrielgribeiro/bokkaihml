@@ -38,7 +38,7 @@ export async function GET(request: NextRequest) {
     let query = supabase
       .from("appointments")
       .select(
-        "id, date, start_time, end_time, status, notes, cancelled_at, cancellation_reason, created_at, service_id, professional_id, services(id, name, price_cents, duration_minutes), professionals(id, name, business_name, slug, phone, address)",
+        "id, date, start_time, end_time, status, notes, cancelled_at, cancellation_reason, created_at, service_id, professional_id, store_id, services(id, name, price_cents, duration_minutes), store:professionals!store_id(id, name, business_name, slug, phone, address)",
         { count: "exact" }
       )
       .eq("client_id", client.id);

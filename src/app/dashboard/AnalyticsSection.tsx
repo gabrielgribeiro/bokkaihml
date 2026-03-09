@@ -162,7 +162,7 @@ export default function AnalyticsSection() {
       "Idade",
       "Visitas",
       "Última visita",
-      "Rating",
+      "Rating (plataforma)",
     ].join(SEP);
 
     const rows = filteredClients.map((c) =>
@@ -428,6 +428,7 @@ export default function AnalyticsSection() {
                 >
                   Rating {sortIcon("avg_rating")}
                 </th>
+
               </tr>
             </thead>
             <tbody className="divide-y divide-gray-50">
@@ -486,6 +487,7 @@ export default function AnalyticsSection() {
                         <span className="text-gray-300">—</span>
                       )}
                     </td>
+
                   </tr>
                 ))
               )}

@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { X } from "lucide-react";
+import { DateInputBR } from "@/components/ui/date-input-br";
 
 interface NewAppointmentModalProps {
   professionalId: string;
@@ -69,7 +70,11 @@ export function NewAppointmentModal({
     fetch(`/api/slots?${params}`)
       .then((r) => r.json())
       .then((data) => {
-        if (!cancelled) setSlots(data.slots ?? []);
+        if (!cancelled)
+          // API returns string[], convert to {time, available} objects
+          setSlots(
+            (data.slots ?? []).map((t: string) => ({ time: t, available: true }))
+          );
       })
       .catch(() => {
         if (!cancelled) setSlots([]);
@@ -371,12 +376,11 @@ export function NewAppointmentModal({
               <label className="block text-sm font-medium text-gray-700 mb-1">
                 Data
               </label>
-              <input
-                type="date"
+              <DateInputBR
                 min={today}
                 value={date}
-                onChange={(e) => {
-                  setDate(e.target.value);
+                onChange={(val) => {
+                  setDate(val);
                   setSelectedTime("");
                 }}
                 className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:border-secondary focus:outline-none focus:ring-1 focus:ring-secondary"

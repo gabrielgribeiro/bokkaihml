@@ -7,6 +7,7 @@ import { Plus, Trash2, CalendarOff } from "lucide-react";
 import { Availability, BlockedDate } from "@/types";
 import { formatDate } from "@/lib/utils";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
+import { DateInputBR } from "@/components/ui/date-input-br";
 
 // ── Switch ────────────────────────────────────────────────────────────────────
 
@@ -216,10 +217,9 @@ function BlockDateModal({
             <label className="text-sm font-medium text-foreground">
               Data <span className="text-red-500">*</span>
             </label>
-            <input
-              type="date"
+            <DateInputBR
               value={date}
-              onChange={(e) => setDate(e.target.value)}
+              onChange={(iso) => setDate(iso)}
               className="h-10 w-full rounded-xl border border-gray-300 px-3 text-sm focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/30"
             />
           </div>

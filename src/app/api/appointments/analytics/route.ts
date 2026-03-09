@@ -20,17 +20,11 @@ export async function GET() {
     const monthEnd = new Date(y, m, 0);
     const monthEndStr = monthEnd.toLocaleDateString("en-CA");
 
-    // Get all appointments for this professional with client data
+    // Get all appointments for this professional (owner sees members' too via store_id)
     const { data: appointments } = await supabase
       .from("appointments")
       .select("id, status, date, client_id, clients(id, name, email, phone, gender, birth_date)")
-      .eq("professional_id", user.id);
-
-    // Get all reviews for this professional
-    const { data: reviews } = await supabase
-      .from("reviews")
-      .select("client_id, rating")
-      .eq("professional_id", user.id);
+      .or(`professional_id.eq.${user.id},store_id.eq.${user.id}`);
 
     if (!appointments || appointments.length === 0) {
       return NextResponse.json({
@@ -45,15 +39,6 @@ export async function GET() {
         total_cancelled: 0,
         total_completed: 0,
       });
-    }
-
-    // Build review rating map per client
-    const reviewMap = new Map<string, { total: number; count: number }>();
-    for (const rev of reviews ?? []) {
-      const entry = reviewMap.get(rev.client_id) ?? { total: 0, count: 0 };
-      entry.total += rev.rating;
-      entry.count += 1;
-      reviewMap.set(rev.client_id, entry);
     }
 
     // Build client map
@@ -161,8 +146,25 @@ export async function GET() {
     }
 
     // All clients with full data
+    const clientIds = Array.from(clientMap.keys());
+
+    // Platform-wide client ratings (from all professionals who ever rated each client)
+    const { data: clientRatingRows } = await supabase
+      .from("appointments")
+      .select("client_id, client_rating")
+      .in("client_id", clientIds)
+      .not("client_rating", "is", null);
+
+    const ratingMap = new Map<string, { total: number; count: number }>();
+    for (const r of clientRatingRows ?? []) {
+      const entry = ratingMap.get(r.client_id) ?? { total: 0, count: 0 };
+      entry.total += r.client_rating as number;
+      entry.count += 1;
+      ratingMap.set(r.client_id, entry);
+    }
+
     const allClients = Array.from(clientMap.entries()).map(([id, c]) => {
-      const rev = reviewMap.get(id);
+      const rev = ratingMap.get(id);
       return {
         id,
         name: c.name,

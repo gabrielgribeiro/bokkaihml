@@ -160,6 +160,7 @@ export default function OnboardingPage() {
   const [addressState, setAddressState] = useState("");
   const [cep, setCep] = useState("");
   const [cepLoading, setCepLoading] = useState(false);
+  const [cepError, setCepError] = useState("");
   const [phone, setPhone] = useState("");
 
   const [slotInterval, setSlotInterval] = useState<15 | 30 | 45 | 60>(30);
@@ -237,12 +238,15 @@ export default function OnboardingPage() {
     const digits = formatted.replace(/\D/g, "");
     if (digits.length === 8) {
       setCepLoading(true);
+      setCepError("");
       const result = await fetchAddressByCep(digits);
       if (result) {
         setStreet(result.logradouro);
         setNeighborhood(result.bairro);
         setCity(result.localidade);
         setAddressState(result.uf);
+      } else {
+        setCepError("CEP não encontrado.");
       }
       setCepLoading(false);
     }
@@ -333,6 +337,7 @@ export default function OnboardingPage() {
     if (!businessType) return "Selecione o tipo de negócio.";
     if (!businessName.trim()) return "Informe o nome do negócio.";
     if (!slug) return "Defina um slug para o seu negócio.";
+    if (slugAvailable === null && slug) return "Aguarde a verificação do slug.";
     if (slugAvailable === false) return "Este slug já está em uso. Escolha outro.";
     return "";
   }
@@ -347,6 +352,7 @@ export default function OnboardingPage() {
     if (teamOption !== "solo") {
       if (!teamName.trim()) return "Informe o nome da equipe.";
       if (!teamSlug) return "Defina um slug para a equipe.";
+      if (teamSlugAvailable === null && teamSlug) return "Aguarde a verificação do slug da equipe.";
       if (teamSlugAvailable === false) return "Este slug de equipe já está em uso. Escolha outro.";
     }
     return "";
@@ -497,6 +503,7 @@ export default function OnboardingPage() {
       }
 
       if (!skipServices && services.length > 0) {
+        const createdServiceIds: string[] = [];
         for (const svc of services) {
           const priceNum = parseFloat(svc.price_brl.replace(",", "."));
           const priceCents = isNaN(priceNum) ? 0 : Math.round(priceNum * 100);
@@ -512,11 +519,20 @@ export default function OnboardingPage() {
           });
 
           if (!svcRes.ok) {
+            // Rollback: delete any services already created in this loop
+            await Promise.allSettled(
+              createdServiceIds.map((id) =>
+                fetch(`/api/services/${id}`, { method: "DELETE" })
+              )
+            );
             const data = await svcRes.json();
             setError(data.error || "Erro ao criar serviço.");
             setLoading(false);
             return;
           }
+
+          const svcData = await svcRes.json();
+          if (svcData.service?.id) createdServiceIds.push(svcData.service.id);
         }
       }
 
@@ -714,6 +730,9 @@ export default function OnboardingPage() {
                     {cepLoading && (
                       <span className="text-xs text-gray-400">Buscando...</span>
                     )}
+                    {cepError && !cepLoading && (
+                      <span className="text-xs text-red-500">{cepError}</span>
+                    )}
                   </div>
                 </div>
 
@@ -780,7 +799,7 @@ export default function OnboardingPage() {
                 </div>
 
                 <Input
-                  label="Telefone / WhatsApp (opcional)"
+                  label="Telefone (opcional)"
                   type="tel"
                   value={phone}
                   onChange={(e) => setPhone(e.target.value)}

@@ -26,7 +26,6 @@ CREATE TABLE professionals (
   business_type TEXT NOT NULL CHECK (business_type IN ('barbershop', 'aesthetics', 'petshop', 'dentist', 'personal_trainer', 'tattoo', 'therapist', 'photographer', 'other')),
   description TEXT,
   logo_url TEXT,
-  banner_url TEXT,
   about TEXT,
   theme_color TEXT DEFAULT '#1E3A5F',
   instagram TEXT,
@@ -68,6 +67,7 @@ CREATE TABLE services (
   image_url TEXT,
   photos TEXT[],
   category TEXT DEFAULT 'geral',
+  show_price BOOLEAN NOT NULL DEFAULT TRUE,
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
@@ -102,6 +102,7 @@ CREATE TABLE availability (
 CREATE TABLE appointments (
   id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
   professional_id UUID NOT NULL REFERENCES professionals(id) ON DELETE CASCADE,
+  store_id UUID REFERENCES professionals(id),
   service_id UUID NOT NULL REFERENCES services(id),
   client_id UUID NOT NULL REFERENCES clients(id),
   date DATE NOT NULL,
@@ -172,6 +173,7 @@ CREATE TABLE reviews (
 
 CREATE INDEX idx_appointments_professional_date ON appointments(professional_id, date);
 CREATE INDEX idx_appointments_client ON appointments(client_id);
+CREATE INDEX idx_appointments_store_id ON appointments(store_id);
 CREATE INDEX idx_services_professional ON services(professional_id);
 CREATE INDEX idx_availability_professional ON availability(professional_id);
 CREATE INDEX idx_blocked_dates_professional ON blocked_dates(professional_id);
@@ -255,6 +257,12 @@ CREATE POLICY "appointments_public_select_for_slots" ON appointments
 
 CREATE POLICY "appointments_insert_booking" ON appointments
   FOR INSERT WITH CHECK (TRUE);
+
+CREATE POLICY "appointments_select_store_owner" ON appointments
+  FOR SELECT USING (auth.uid()::text = store_id::text);
+
+CREATE POLICY "appointments_manage_store_owner" ON appointments
+  FOR ALL USING (auth.uid()::text = store_id::text);
 
 -- ── Clients ───────────────────────────────────────────────────────────────────
 
@@ -366,7 +374,6 @@ CREATE POLICY "reviews_reply_professional" ON reviews
 -- ============================================================================
 
 INSERT INTO storage.buckets (id, name, public) VALUES ('logos', 'logos', true) ON CONFLICT DO NOTHING;
-INSERT INTO storage.buckets (id, name, public) VALUES ('banners', 'banners', true) ON CONFLICT DO NOTHING;
 INSERT INTO storage.buckets (id, name, public) VALUES ('services', 'services', true) ON CONFLICT DO NOTHING;
 INSERT INTO storage.buckets (id, name, public) VALUES ('reviews', 'reviews', true) ON CONFLICT DO NOTHING;
 
@@ -375,10 +382,6 @@ INSERT INTO storage.buckets (id, name, public) VALUES ('reviews', 'reviews', tru
 CREATE POLICY "allow_all_logos" ON storage.objects 
   FOR ALL USING (bucket_id = 'logos') 
   WITH CHECK (bucket_id = 'logos');
-
-CREATE POLICY "allow_all_banners" ON storage.objects 
-  FOR ALL USING (bucket_id = 'banners') 
-  WITH CHECK (bucket_id = 'banners');
 
 CREATE POLICY "allow_all_services_storage" ON storage.objects 
   FOR ALL USING (bucket_id = 'services') 

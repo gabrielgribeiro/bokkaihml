@@ -69,14 +69,13 @@ DROP POLICY IF EXISTS "professionals_public_select" ON professionals;
 -- ── Remover Storage Policies ──────────────────────────────────────────────────
 
 DROP POLICY IF EXISTS "allow_all_logos" ON storage.objects;
-DROP POLICY IF EXISTS "allow_all_banners" ON storage.objects;
 DROP POLICY IF EXISTS "allow_all_services_storage" ON storage.objects;
 DROP POLICY IF EXISTS "allow_all_reviews_storage" ON storage.objects;
 
 -- ── Remover Storage Buckets ───────────────────────────────────────────────────
 
-DELETE FROM storage.objects WHERE bucket_id IN ('logos', 'banners', 'services', 'reviews');
-DELETE FROM storage.buckets WHERE id IN ('logos', 'banners', 'services', 'reviews');
+DELETE FROM storage.objects WHERE bucket_id IN ('logos', 'services', 'reviews');
+DELETE FROM storage.buckets WHERE id IN ('logos', 'services', 'reviews');
 
 -- ── Remover Indexes ───────────────────────────────────────────────────────────
 
